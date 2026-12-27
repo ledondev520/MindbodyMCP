@@ -489,6 +489,8 @@ View appointments. Every filter is optional. Given only one of `startDate` and `
 - `clientId` (optional): A single client ID (not a list)
 - `summaryOnly` (optional, default false): Return `{ totalAppointments, byStaff: [{ staffId, staffName, total, byStatus }] }` instead of the rows. Use it for counts over a week or more of a busy site, whose full list is too large for one tool result
 
+A range longer than two weeks with no `clientId`, `staffIds` or `appointmentIds` is read from Mindbody one week at a time, several weeks at once, so rows come back week by week. A range holding more than 15,000 appointments is refused with an error unless `summaryOnly` is set.
+
 Each row's `clientServiceId` is the purchased service that pays for the appointment. It matches a service `id` in
 `getClientCompleteInfo` (pass a past `startDate` to include used-up services), which gives the purchase date and session count, and is absent when nothing has paid yet. To value a visit paid from a package, read the price with `getClientPurchases` on that purchase date and divide by the count, unless the line has a `contractId`.
 

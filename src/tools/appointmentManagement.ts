@@ -1,5 +1,6 @@
-import { DEFAULT_PAGE_SIZE, LONG_READ_PAGES_AHEAD, fetchAllPages, mindbodyClient, type IMindbodyClient } from '../api/client.js';
+import { fetchAllPages, mindbodyClient, type IMindbodyClient } from '../api/client.js';
 import { classCache, SimpleCache } from '../cache/index.js';
+import { fetchStaffAppointments } from '../utils/appointmentWindows.js';
 import { nonBooleanFlagRefusal } from '../utils/booleanFlags.js';
 import { cancellationIdRejections } from '../utils/cancellationIds.js';
 import { errorMessage } from '../utils/errors.js';
@@ -38,7 +39,22 @@ async function namesIfAnyRowHasId(
   return needed ? load() : new Map<number, string>();
 }
 
+export const MAX_LISTED_APPOINTMENTS = 15_000;
+
 export async function getStaffAppointmentsTool(
+  ...args: Parameters<typeof readStaffAppointments>
+): ReturnType<typeof readStaffAppointments> {
+  const result = await readStaffAppointments(...args);
+  if (result.appointments.length > MAX_LISTED_APPOINTMENTS) {
+    throw new Error(
+      `This range holds ${result.appointments.length} appointments, more than the ${MAX_LISTED_APPOINTMENTS} one result can list. ` +
+        'Ask for a shorter date range, or pass summaryOnly for counts.'
+    );
+  }
+  return result;
+}
+
+async function readStaffAppointments(
   staffIds: number[],
   locationIds?: number[],
   startDate?: string,
@@ -72,21 +88,14 @@ export async function getStaffAppointmentsTool(
   totalAppointments: number;
 }> {
   const dates = await withDefaultDates(startDate, endDate, 7, client, cache);
-  const { items: appointmentRows, totalResults } = await fetchAllPages<any>(
-    client,
-    '/appointment/staffappointments',
-    {
-      StaffIds: staffIds,
-      LocationIds: locationIds,
-      StartDate: dates.start,
-      EndDate: dates.end,
-      AppointmentIds: appointmentIds,
-      ClientId: clientId,
-    },
-    'Appointments',
-    DEFAULT_PAGE_SIZE,
-    { pagesAhead: LONG_READ_PAGES_AHEAD }
-  );
+  const { items: appointmentRows, totalResults } = await fetchStaffAppointments(client, {
+    StaffIds: staffIds,
+    LocationIds: locationIds,
+    StartDate: dates.start,
+    EndDate: dates.end,
+    AppointmentIds: appointmentIds,
+    ClientId: clientId,
+  });
 
   const [sessionTypes, locations] = await Promise.all([
     namesIfAnyRowHasId(appointmentRows, 'SessionTypeId', () => sessionTypeNames(client, cache)),
@@ -129,9 +138,9 @@ export interface StaffAppointmentCount {
 }
 
 export async function getStaffAppointmentCountsTool(
-  ...args: Parameters<typeof getStaffAppointmentsTool>
+  ...args: Parameters<typeof readStaffAppointments>
 ): Promise<{ totalAppointments: number; byStaff: StaffAppointmentCount[] }> {
-  const { appointments } = await getStaffAppointmentsTool(...args);
+  const { appointments } = await readStaffAppointments(...args);
   const byStaff = new Map<number, StaffAppointmentCount>();
   for (const { staffId, staffName, status } of appointments) {
     const row = byStaff.get(staffId) ?? { staffId, staffName, total: 0, byStatus: {} };

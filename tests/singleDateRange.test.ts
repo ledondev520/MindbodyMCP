@@ -110,8 +110,8 @@ const CLIENT_ENROLLMENTS_KEEPS_ITS_OPEN_ENDED_WINDOW: DatedTool = {
 async function windowSent(tool: DatedTool, start?: string, end?: string) {
   const client = new RecordingClient();
   await tool.call(start, end, client, new SimpleCache(5));
-  const params = client.gets.find((get) => get.url === tool.url)?.params;
-  return [params?.[tool.startParam], params?.[tool.endParam]];
+  const reads = client.gets.filter((get) => get.url === tool.url);
+  return [reads[0]?.params[tool.startParam], reads.at(-1)?.params[tool.endParam]];
 }
 
 const wholeDay = (tool: DatedTool, day: string) => (tool.sendsTimes ? [`${day}T00:00:00`, `${day}T23:59:59`] : [day, day]);

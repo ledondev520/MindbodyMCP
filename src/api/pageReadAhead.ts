@@ -3,7 +3,7 @@ export const MAX_READ_AHEAD_REQUESTS = 8;
 let activeRequests = 0;
 const waiting: Array<() => void> = [];
 
-async function withRequestSlot<T>(work: () => Promise<T>): Promise<T> {
+export async function withRequestSlot<T>(work: () => Promise<T>): Promise<T> {
   if (activeRequests >= MAX_READ_AHEAD_REQUESTS) {
     await new Promise<void>((resolve) => waiting.push(resolve));
   } else {

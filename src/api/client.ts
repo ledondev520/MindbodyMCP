@@ -3,7 +3,7 @@ import { mindbodyAuth, MindbodyAuthError } from './auth.js';
 import { usesCallerTokens } from './authMode.js';
 import { errorMessage } from '../utils/errors.js';
 import { assertMethodAllowed, isReadOnlyMode } from '../readOnly.js';
-import { PageReadAhead } from './pageReadAhead.js';
+import { PageReadAhead, withRequestSlot } from './pageReadAhead.js';
 import { UnknownWriteOutcomeError } from './unknownWriteOutcomeError.js';
 import { mayHaveReachedMindbodyUnanswered } from './writeOutcome.js';
 import { classifyFailure, isReplayableMethod, nextStep, type RetryState } from './retryPolicy.js';
@@ -214,11 +214,10 @@ export const DEFAULT_PAGE_SIZE = 200;
 
 export const MAX_PAGES = 100;
 
-export interface FetchAllPagesOptions {
+export type FetchAllPagesOptions = {
   onPage?: (page: any) => void;
   ignoreTotalResults?: boolean;
-  pagesAhead?: number;
-}
+} & ({ pagesAhead?: number; withinRequestCap?: never } | { withinRequestCap: true; pagesAhead?: never });
 
 export const LONG_READ_PAGES_AHEAD = 4;
 
@@ -386,7 +385,8 @@ export async function fetchAllPages<T>(
 
   const requestPage = (offset: number) =>
     client.get<any>(url, { params: { ...params, Limit: pageSize, Offset: offset } });
-  const pages = new PageReadAhead(requestPage, pageSize, options.pagesAhead);
+  const request = options.withinRequestCap ? (offset: number) => withRequestSlot(() => requestPage(offset)) : requestPage;
+  const pages = new PageReadAhead(request, pageSize, options.pagesAhead);
 
   for (let page = 0; ; page += 1) {
     assertPageBudget(page, url, pageSize, items.length, paging.totalResults);

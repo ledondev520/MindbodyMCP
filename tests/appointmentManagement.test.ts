@@ -9,6 +9,7 @@ import {
   cancelAppointmentsTool,
   getActiveSessionTimesTool,
   getScheduleItemsTool,
+  MAX_LISTED_APPOINTMENTS,
   getStaffAppointmentsTool,
   getStaffAppointmentCountsTool,
   updateAppointmentTool,
@@ -1218,6 +1219,25 @@ describe("addAppointmentTool", () => {
     expect(result.success).toBe(false);
     expect(result.dryRun).toBeUndefined();
     expect(result.message).toContain("Test mode is not allowed");
+  });
+});
+
+describe("getStaffAppointmentsTool — a range with more rows than one result can list", () => {
+  const manyRows = Array.from({ length: MAX_LISTED_APPOINTMENTS + 1 }, (_, i) => ({ Id: i + 1, StaffId: 42, Status: "Completed" }));
+  const client = {
+    post: async () => { throw new Error("unused"); },
+    get: async (_url: string, config: any) => {
+      const rows = config.params.StartDate === "2026-01-01" ? manyRows : [];
+      const { Offset, Limit } = config.params;
+      return { Appointments: rows.slice(Offset, Offset + Limit), PaginationResponse: { TotalResults: rows.length } };
+    },
+  } as any;
+
+  it("is refused as a list and still counted by summaryOnly", async () => {
+    const cache = new SimpleCache(5);
+    const range = [undefined, undefined, "2026-01-01", "2026-03-31", undefined, undefined, client, cache] as const;
+    await expect(getStaffAppointmentsTool(...range)).rejects.toThrow("more than the 15000 one result can list");
+    expect((await getStaffAppointmentCountsTool(...range)).totalAppointments).toBe(manyRows.length);
   });
 });
 

@@ -1,6 +1,7 @@
 import { DEFAULT_PAGE_SIZE, LONG_READ_PAGES_AHEAD, fetchAllPages, mindbodyClient, type IMindbodyClient } from '../api/client.js';
 import { classCache, SimpleCache } from '../cache/index.js';
 import { Sale } from '../types/mindbody.js';
+import { fetchStaffAppointments } from '../utils/appointmentWindows.js';
 import { explicitDateRange } from '../utils/dates.js';
 import { resolveReadTimeZone, saleStampConverter, siteDateString } from '../utils/siteTime.js';
 
@@ -266,14 +267,7 @@ export async function getSalesTool(
   const result = { startDate: start, endDate: end, ...detail, totalSales: sales.length, bySalesRep };
   if (!options.matchAppointments) return result;
 
-  const { items: appointments } = await fetchAllPages<any>(
-    client,
-    '/appointment/staffappointments',
-    { StartDate: start, EndDate: end },
-    'Appointments',
-    DEFAULT_PAGE_SIZE,
-    { pagesAhead: LONG_READ_PAGES_AHEAD }
-  );
+  const { items: appointments } = await fetchStaffAppointments(client, { StartDate: start, EndDate: end });
   const staffDays = staffByClientDay(appointments);
   const productSales = sales.filter((s) => soldProductLines(s).length > 0);
   const staffFor = (s: MappedSale) => appointmentStaffFor(s, staffDays);

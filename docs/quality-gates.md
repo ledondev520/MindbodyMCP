@@ -982,7 +982,10 @@ in [Review-blocker gates (Phase 1)](#review-blocker-gates-phase-1) above.
   order, and the same rules end the walk. If page one is short, a later page is
   short, or an early request fails, the early pages are dropped and the walk goes
   on one page at a time from the right offset. At most 8 early requests run at
-  once across the whole process. Every other caller, including the ownership
+  once across the whole process. A whole-site appointment range longer than two
+  weeks is read as 7-day ranges, up to eight at a time, each walked one page at a
+  time with every request inside that cap (`withinRequestCap`); rows are merged by
+  `Id`, and one failed week fails the read. Every other caller, including the ownership
   lookup that guards appointment writes, reads one page at a time.
   The live API does honour a `Limit` above 200: `Limit=500` returned
   `RequestedLimit 500, PageSize 141, TotalResults 141`.
