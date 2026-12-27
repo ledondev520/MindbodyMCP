@@ -85,6 +85,7 @@ const EXPECTED_TOOL_NAMES = [
   'getContracts',
   'getCustomPaymentMethods',
   'getSales',
+  'getTopClientsByStaff',
   'getSale',
   'checkoutShoppingCart',
   'purchaseContract',

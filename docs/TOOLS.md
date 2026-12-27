@@ -372,6 +372,27 @@ Read-only sales history (`GET /sale/sales`, every page fetched, list key `Sales`
 
 **Returns:** `{ startDate, endDate, sales: [{ id, saleDateTime, salesRepId, clientId, locationId, items: [{ id, description, isService, categoryId, contractId, isAccountTopUp, unitPrice, quantity, totalAmount, returned }], payments: [{ id, amount, method, type }] }], totalSales, bySalesRep: [{ salesRepId, staffName, saleCount, productItemCount, productTotal }] }`. With `matchAppointments`, also `byAppointmentStaff` (same shape, keyed `staffId`), `unmatchedProductSales` and `appointmentMatchNote`. Tip lines (a non-service item described `Tip`; v6 has no tip flag, and `CategoryId` is site-specific, so the description is the only test) are dropped from `items` and every summary, and a sale that was only a tip is dropped. Gift cards stay. `isAccountTopUp` is `true` on an `Account Balance Adjustment` line, which Mindbody flags `IsService`: it is money added to the client's account, not revenue, and counting it doubles the total when the balance is spent. The API has no flag for it, so the description is the only test. `contractId` is present when the line is a contract instalment: its amount is one payment, not the price of the whole package. A null `salesRepId` means Mindbody recorded no rep. Summaries count product lines only and skip returned lines; `saleCount` counts every sale for the rep. `saleDateTime` is site-local: Mindbody sends the site's date with a UTC time of day and a `Z`, so the time is converted and the date kept, and the call fails if the site zone cannot be resolved. Do not convert it again. The API's date filter matches the sale date only (`docs/mindbody-spec-discrepancies.md` D-11). The endpoint's `TotalResults` counts sale-payment pairs, not sales (D-12), so it is ignored: paging ends on the first short page and `totalSales` counts the sales returned. Staff names come from one cached `GET /staff/staff`. The appointment match is a correlation, not a record: a client seen by two staff that day credits both.
 
+### `getTopClientsByStaff`
+Each team member's highest-spending clients, ranked by service spend with that person. It reads every page of `GET /sale/sales` and `GET /appointment/staffappointments` for the range, then `GET /client/clients` for the names of the listed clients. Read-only.
+
+**Parameters** (all optional):
+- `startDate`, `endDate`: YYYY-MM-DD, site-local. Given only one, it covers that one day. With neither: the last 365 days through today in the site's zone.
+- `staffLimit` (default 12, 1 to 100): how many team members, highest credited service sales first
+- `clientsPerStaff` (default 5, 1 to 50): how many clients for each
+- `staffIds`: rank only these team members
+- `excludeClientIds`: leave these clients out of the lists. Their sales still count in the team member's total
+- `excludeDescriptions`: also ignore lines whose description contains any of these texts, ignoring case
+
+**What counts.** Service lines at `TotalAmount`, so after discounts. Returned lines, tips, account top-ups and payments, gift cards, late fees and shipping fees are left out. Each line counts on the day it was charged, so a package bought outright counts in full that day, while a contract billed in instalments counts one instalment at a time, often on days with no visit. A negative line that is not marked returned is netted off. Spend belongs to the client who paid.
+
+**Who is credited.** Mindbody does not record who earned a service sale, so each line is credited from the same client's `Completed` or `Arrived` appointments on the same site-local day:
+
+1. One team member that day: they get every service line. An appointment with no staff ID counts as another, unknown person, who is never credited.
+2. Several: the candidates are narrowed in turn by an appointment with exactly the line's name, by one whose name the line starts with, by service types that unambiguous days in the range show being sold under that line name, by the closest shared wording, and by who has been credited that service before. The learned clues need three different client days. Numbers and durations are ignored when wording is compared, and a line with no description is credited only on a day with one team member.
+3. Still tied, or no completed appointment that day: nobody is credited.
+
+**Returns:** `{ startDate, endDate, staff: [{ staffId, staffName, serviceTotal, payingClients, clients: [{ rank, clientId, clientName, serviceSpend, visitDays, siteServiceSpend, siteProductSpend, lastVisit }], couldAlsoQualify: [{ clientId, serviceSpend, uncreditedSpend }] }], coverage: { scope, serviceTotal, creditedTotal, creditedPercent, uncreditedSharedDay, uncreditedNoVisitThatDay, uncreditedNoClientOnSale }, warning? }`. `coverage` is always for the whole site, whatever the filters, and measures how much was assigned, not how accurately; `creditedPercent` compares absolute amounts. If the service names cannot be read the call fails; if only the client names cannot, the ranking comes back without them and `warning` says so. A team member with only tied sales is listed with a `serviceTotal` of 0. `couldAlsoQualify` lists clients whose tied lines could lift them to the last listed place. `siteServiceSpend` and `siteProductSpend` cover every team member, and `lastVisit` is the client's last completed visit in the range.
+
 ### `getSale`
 Read exactly one sale by id (`GET /sale/sales`, every page fetched, list key `Sales`). The parameters are required and always sent together:
 

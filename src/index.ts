@@ -88,6 +88,7 @@ import {
   getCustomPaymentMethodsTool,
 } from './tools/salesManagement.js';
 import { getSaleTool, getSalesTool } from './tools/salesHistory.js';
+import { getTopClientsByStaffTool } from './tools/topClients.js';
 import {
   getSessionTypePricingOptionsTool,
   setSessionTypeServiceTool,
@@ -760,6 +761,24 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
             clientIds: { type: 'array', items: { type: 'string' }, description: 'Only sales to these client IDs' },
             matchAppointments: { type: 'boolean', description: 'Also attribute product sales to staff on any appointment the same client had that site-local day (default false)' },
             summaryOnly: { type: 'boolean', description: 'Return byClient totals (services, products and account top-ups apart, returns excluded, highest serviceTotal first) and bySalesRep instead of the sales (default false)' },
+          },
+        },
+      },
+      {
+        name: 'getTopClientsByStaff',
+        description: 'Rank each stylist\'s, therapist\'s or instructor\'s highest-spending clients by service spend with that person, for the team members with the highest service sales. Reads the whole range of sales and appointments on the server and returns only the ranking, so use it for a full year instead of getSales plus getStaffAppointments. ' +
+          'Mindbody does not record who earned a service sale: a sale is credited from the client\'s completed appointments that same day, so treat the figures as a close estimate and report coverage and couldAlsoQualify with them. ' +
+          'Products are shown but do not affect the ranking. Each sale line counts on the day it was charged: a package bought outright in full, a contract one instalment at a time. Results contain client names.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            startDate: { type: 'string', description: 'Start date (YYYY-MM-DD, site-local). Without endDate, covers only this day. With neither date: the last 365 days through today at the site' },
+            endDate: { type: 'string', description: 'End date (YYYY-MM-DD, site-local), inclusive. Without startDate, covers only this day' },
+            staffLimit: { type: 'number', description: 'How many team members to return, highest service sales first (default 12, at most 100)' },
+            clientsPerStaff: { type: 'number', description: 'How many clients to list for each team member (default 5, at most 50)' },
+            staffIds: { type: 'array', items: { type: 'number' }, description: 'Only rank these staff IDs, for example therapists only' },
+            excludeClientIds: { type: 'array', items: { type: 'string' }, description: 'Client IDs to leave out of the lists, for example business or test accounts' },
+            excludeDescriptions: { type: 'array', items: { type: 'string' }, description: 'Also ignore sale lines whose description contains any of these texts, for example a prepaid credit that is counted again when it is spent' },
           },
         },
       },
@@ -1538,6 +1557,18 @@ const salesToolHandlers: Record<string, ToolHandler> = {
       summaryOnly: args.summaryOnly as boolean | undefined,
     });
     return jsonResult(salesResult);
+  },
+  getTopClientsByStaff: async (args) => {
+    const topClientsResult = await getTopClientsByStaffTool({
+      startDate: args.startDate as string | undefined,
+      endDate: args.endDate as string | undefined,
+      staffLimit: args.staffLimit as number | undefined,
+      clientsPerStaff: args.clientsPerStaff as number | undefined,
+      staffIds: args.staffIds as number[] | undefined,
+      excludeClientIds: args.excludeClientIds as string[] | undefined,
+      excludeDescriptions: args.excludeDescriptions as string[] | undefined,
+    });
+    return jsonResult(topClientsResult);
   },
   getSale: async (args) => {
     const saleResult = await getSaleTool(args.saleId as number, args.date as string);
