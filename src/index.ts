@@ -634,9 +634,8 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
         description:
           'Change the active date, the expiration date or both on one pricing option (pack) a client already owns. ' +
           'The purchase is looked up on that client first, and one not found there is refused with no write. ' +
-          'Mindbody also moves the expiration date when only activeDate is sent, so read before and after in the result. ' +
+          'When only activeDate is sent, Mindbody also moves the expiration date by the same number of days; send both to choose both. ' +
           'success is true only when a fresh read shows the expected dates. ' +
-          'Not yet verified on the sandbox: that Mindbody takes the purchase ID here, and that test: true saves nothing. ' +
           'Cannot change the session count or the sale date',
         inputSchema: {
           type: 'object',

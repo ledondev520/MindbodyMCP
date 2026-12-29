@@ -227,12 +227,12 @@ Delete one contact log by ID for one client (`DELETE /client/deletecontactlog`, 
 ### `updateClientService`
 Change the active date, the expiration date or both on one pricing option (pack) a client already owns (`POST /client/updateclientservice`). Write tool: hidden from `tools/list` and refused on `tools/call` in read-only mode, before any request.
 
-**Not yet verified against the sandbox (E-8):** whether Mindbody's `ServiceId` is the purchase's own ID, whether it honours both dates in one request, and whether `Test: true` saves nothing. The tool sends the purchase's own ID and checks the result, as described below. That check cannot prevent a wrong record from being changed, so settle E-8 before using the tool on a live site.
+**Verified on production with a test account (E-8):** `ServiceId` is the purchase's own ID, both dates in one request are honoured, and `Test: true` saves nothing.
 
 **Parameters:**
 - `clientId` (required): Client ID
 - `serviceId` (required): The client's own purchase, `services[].id` from `getClientCompleteInfo` (pass `startDate: "2000-01-01"` there to include expired purchases). Not `productId`, which is the pricing option every buyer shares
-- `activeDate`, `expirationDate` (at least one): YYYY-MM-DD, site-local, sent as `T00:00:00`. The spec says a new active date also moves the expiration date, and a new expiration date leaves the active date alone
+- `activeDate`, `expirationDate` (at least one): YYYY-MM-DD, site-local, sent as `T00:00:00`. A new active date on its own also moves the expiration date by the same number of days; send both to choose both. A new expiration date leaves the active date alone (E-8)
 - `test` (optional, default false): Dry run, sent as `Test: true`
 
 **Refused with no POST:** neither date, an invalid date, an expiration date before the active date (the one given, or the one the purchase has when only `expirationDate` is given), a `serviceId` above the request's int32 limit, a purchase not found on that client, or a failed lookup.
