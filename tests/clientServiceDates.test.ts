@@ -303,6 +303,17 @@ describe("updateClientServiceTool", () => {
     });
   }
 
+  it("warns about a different purchase without claiming acceptance when that answer is also Action: Failed", async () => {
+    const client = new StubClient();
+    client.answeredId = 4242;
+    client.answeredAction = "Failed";
+    const result = await update(client, { activeDate: "2026-02-11" });
+
+    expect(result.success).toBe(false);
+    expect(result.accepted).toBeUndefined();
+    expect(result.message).toContain("different record may have been changed");
+  });
+
   it("succeeds when Mindbody answers Action: Updated", async () => {
     const client = new StubClient();
     client.answeredAction = "Updated";

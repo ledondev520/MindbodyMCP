@@ -157,8 +157,9 @@ async function resultOfAnswer(
 ): Promise<UpdateClientServiceResult> {
   const accepted: Known = { ...known, accepted: true, ...(input.test === true ? { dryRun: true } : {}) };
   const wrongPurchase = answeredForAnotherPurchase(response, input.serviceId);
-  if (wrongPurchase) return failed(wrongPurchase, accepted);
-  if (response?.ClientService?.Action === 'Failed') {
+  const actionFailed = response?.ClientService?.Action === 'Failed';
+  if (wrongPurchase) return failed(wrongPurchase, actionFailed ? known : accepted);
+  if (actionFailed) {
     return failed('Mindbody answered Action: Failed for this purchase. Check its dates in Mindbody before trying again.', known);
   }
   return confirmDates(input, accepted, client, cache);
