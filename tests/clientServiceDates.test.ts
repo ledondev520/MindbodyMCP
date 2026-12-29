@@ -20,7 +20,7 @@ interface Purchase {
   Id: number;
   ProductId: number;
   Name: string;
-  ActiveDate: string;
+  ActiveDate?: string;
   ExpirationDate: string;
 }
 
@@ -156,6 +156,50 @@ describe("updateClientServiceTool", () => {
 
     expect(result).toMatchObject({ success: false, dryRun: true, after: TEN_DAYS_LATER });
     expect(result.message).toContain("dry run, but the purchase's dates changed");
+  });
+
+  it("fails a dry run that saved an active date on a purchase that had none", async () => {
+    const client = new StubClient();
+    delete client.purchase.ActiveDate;
+    client.apply = (purchase, body) => {
+      purchase.ActiveDate = body.ActiveDate;
+    };
+    const result = await update(client, { activeDate: "2026-02-11", test: true });
+
+    expect(result).toMatchObject({ success: false, dryRun: true });
+    expect(result.message).toContain("activeDate is 2026-02-11, not none");
+  });
+
+  it("fails when an expiration change gave an active date to a purchase that had none", async () => {
+    const client = new StubClient();
+    delete client.purchase.ActiveDate;
+    client.apply = (purchase, body) => {
+      purchase.ActiveDate = "2026-02-05T00:00:00";
+      purchase.ExpirationDate = body.ExpirationDate;
+    };
+    const result = await update(client, { expirationDate: "2026-09-30" });
+
+    expect(result.success).toBe(false);
+    expect(result.message).toContain("activeDate is 2026-02-05, not none");
+  });
+
+  it("changes the expiration date of a purchase that has no active date", async () => {
+    const client = new StubClient();
+    delete client.purchase.ActiveDate;
+    const result = await update(client, { expirationDate: "2026-09-30" });
+
+    expect(result.success).toBe(true);
+    expect(result.after).toEqual({ activeDate: undefined, expirationDate: "2026-09-30T00:00:00" });
+  });
+
+  it("D-16: reads the expiration date as the site-local midnight that was sent, not as UTC", async () => {
+    const client = new StubClient();
+    const result = await update(client, { expirationDate: "2026-09-30" });
+
+    expect(client.posts[0].ExpirationDate).toBe("2026-09-30T00:00:00");
+    expect(client.purchase.ExpirationDate).toBe("2026-09-30T00:00:00");
+    expect(result).toMatchObject({ success: true, after: { expirationDate: "2026-09-30T00:00:00" } });
+    expect(result.message).toContain("expires 2026-09-30");
   });
 
   const refusedBeforeAnyRequest: Array<[string, Record<string, unknown>, string]> = [

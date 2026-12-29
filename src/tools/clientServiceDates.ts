@@ -104,13 +104,14 @@ const dayOrNone = (stamp: string | undefined): string => (stamp ? getDateOnly(st
 
 function differences(expected: ServiceDates, actual: ServiceDates): string[] {
   return (['activeDate', 'expirationDate'] as const)
-    .filter((field) => expected[field] !== undefined && dayOrNone(expected[field]) !== dayOrNone(actual[field]))
+    .filter((field) => field in expected && dayOrNone(expected[field]) !== dayOrNone(actual[field]))
     .map((field) => `${field} is ${dayOrNone(actual[field])}, not ${dayOrNone(expected[field])}`);
 }
 
 function datesExpectedAfter(input: UpdateClientServiceInput, before: ServiceDates): ServiceDates {
   if (input.test === true) return before;
   if (input.activeDate === undefined) return { activeDate: before.activeDate, expirationDate: input.expirationDate };
+  if (input.expirationDate === undefined) return { activeDate: input.activeDate };
   return { activeDate: input.activeDate, expirationDate: input.expirationDate };
 }
 
