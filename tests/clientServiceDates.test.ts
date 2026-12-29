@@ -48,6 +48,7 @@ class StubClient implements IMindbodyClient {
   };
   apply: Apply = asTheSpecDescribes;
   answeredId: number | undefined = PURCHASE;
+  answeredAction?: string;
   postFailure?: Error;
   failReadNumber?: number;
   private readonly validator = new SpecValidatingClient(spec, {});
@@ -66,7 +67,7 @@ class StubClient implements IMindbodyClient {
     this.posts.push(structuredClone(data));
     if (this.postFailure) throw this.postFailure;
     this.apply(this.purchase, data);
-    return { ClientService: { Id: this.answeredId } } as T;
+    return { ClientService: { Id: this.answeredId, Action: this.answeredAction } } as T;
   }
 
   async delete<T>(): Promise<T> {
@@ -286,6 +287,26 @@ describe("updateClientServiceTool", () => {
     expect(result).toMatchObject({ success: false, accepted: true });
     expect(result.message).toContain("4242");
     expect(result.message).toContain("different record may have been changed");
+  });
+
+  for (const test of [true, false]) {
+    it(`fails when Mindbody answers Action: Failed, with test ${test}`, async () => {
+      const client = new StubClient();
+      client.answeredAction = "Failed";
+      client.apply = () => {};
+      const result = await update(client, { expirationDate: "2026-08-01", test });
+
+      expect(result).toMatchObject({ success: false, serviceId: PURCHASE, before: BEFORE });
+      expect(result.accepted).toBeUndefined();
+      expect(result.message).toContain("Action: Failed");
+      expect(client.posts).toHaveLength(1);
+    });
+  }
+
+  it("succeeds when Mindbody answers Action: Updated", async () => {
+    const client = new StubClient();
+    client.answeredAction = "Updated";
+    expect((await update(client, { expirationDate: "2026-09-30" })).success).toBe(true);
   });
 
   it("does not claim success when the read-back fails", async () => {

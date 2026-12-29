@@ -244,6 +244,7 @@ export interface ClientServiceWithActivationType {
   SiteId: number;
   ActivationType?: string;
   CannotPayForClassesBeforeActivation?: boolean;
+  Action?: 'None' | 'Added' | 'Updated' | 'Failed' | 'Removed';
 }
 
 export interface UpdateClientServiceRequest {

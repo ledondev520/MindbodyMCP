@@ -148,6 +148,22 @@ function answeredForAnotherPurchase(response: UpdateClientServiceResponse, servi
   return `Mindbody answered for purchase ${answeredId}, not ${serviceId}, so a different record may have been changed. Check both in Mindbody and do not repeat the call.`;
 }
 
+async function resultOfAnswer(
+  input: UpdateClientServiceInput,
+  response: UpdateClientServiceResponse,
+  known: Known,
+  client: IMindbodyClient,
+  cache: SimpleCache
+): Promise<UpdateClientServiceResult> {
+  const accepted: Known = { ...known, accepted: true, ...(input.test === true ? { dryRun: true } : {}) };
+  const wrongPurchase = answeredForAnotherPurchase(response, input.serviceId);
+  if (wrongPurchase) return failed(wrongPurchase, accepted);
+  if (response?.ClientService?.Action === 'Failed') {
+    return failed('Mindbody answered Action: Failed for this purchase. Check its dates in Mindbody before trying again.', known);
+  }
+  return confirmDates(input, accepted, client, cache);
+}
+
 async function confirmDates(
   input: UpdateClientServiceInput,
   known: Known,
@@ -196,7 +212,5 @@ export async function updateClientServiceTool(
     cache.clear();
   }
 
-  const accepted: Known = { ...known, accepted: true, ...(input.test === true ? { dryRun: true } : {}) };
-  const wrongPurchase = answeredForAnotherPurchase(response, input.serviceId);
-  return wrongPurchase ? failed(wrongPurchase, accepted) : confirmDates(input, accepted, client, cache);
+  return resultOfAnswer(input, response, known, client, cache);
 }

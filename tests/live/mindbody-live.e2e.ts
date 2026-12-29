@@ -1656,9 +1656,11 @@ describe('live tier — comp-paid checkout (after arrival, before the appointmen
           startDate: '2000-01-01',
         })
       ).services as any[];
-    const purchase = createdClientId ? (await wallet())[0] : undefined;
+    const purchase = createdClientId
+      ? (await wallet()).find((service) => service.activeDate && service.expirationDate)
+      : undefined;
     if (!purchase) {
-      announceLoudSkip(PURCHASE_DATES_TEST, ['reason: this run sold no pricing option, so there is no purchase to change.']);
+      announceLoudSkip(PURCHASE_DATES_TEST, ['reason: this run sold no pricing option that has both dates, so there is no purchase to change.']);
       return;
     }
     expect(purchase.id).not.toBe(purchase.productId);
