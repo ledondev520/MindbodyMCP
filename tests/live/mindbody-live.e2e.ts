@@ -1645,6 +1645,55 @@ describe('live tier — comp-paid checkout (after arrival, before the appointmen
     );
   });
 
+  const PURCHASE_DATES_TEST = 'updateClientService changes the dates of a purchase by its own id, and test: true saves nothing (issue #248)';
+
+  itLive(PURCHASE_DATES_TEST, async () => {
+    const wallet = async () =>
+      (
+        await callTool('getClientCompleteInfo', {
+          clientId: createdClientId,
+          requiredClientData: ['Services'],
+          startDate: '2000-01-01',
+        })
+      ).services as any[];
+    const purchase = createdClientId
+      ? (await wallet()).find((service) => service.activeDate && service.expirationDate)
+      : undefined;
+    if (!purchase) {
+      announceLoudSkip(PURCHASE_DATES_TEST, ['reason: this run sold no pricing option that has both dates, so there is no purchase to change.']);
+      return;
+    }
+    expect(purchase.id).not.toBe(purchase.productId);
+
+    const datesNow = async () => {
+      const { activeDate, expirationDate } = (await wallet()).find((service) => service.id === purchase.id);
+      return { activeDate, expirationDate };
+    };
+    const update = (dates: Record<string, unknown>) =>
+      callTool('updateClientService', { clientId: createdClientId, serviceId: purchase.id, ...dates });
+    const original = await datesNow();
+    const dayFrom = (stamp: string, days: number) =>
+      new Date(Date.parse(`${stamp.slice(0, 10)}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+
+    const newActive = dayFrom(original.activeDate, 1);
+    const dryRun = await update({ activeDate: newActive, test: true });
+    expect(dryRun.success, dryRun.message).toBe(true);
+    expect(await datesNow()).toEqual(original);
+
+    const activeOnly = await update({ activeDate: newActive });
+    expect(activeOnly.success, activeOnly.message).toBe(true);
+    expect(await datesNow()).toEqual(activeOnly.after);
+    console.log(`\n LIVE updateClientService: active date only: ${JSON.stringify({ before: original, after: activeOnly.after })}\n`);
+
+    const expirationOnly = await update({ expirationDate: dayFrom(newActive, 45) });
+    expect(expirationOnly.success, expirationOnly.message).toBe(true);
+    expect((await datesNow()).activeDate).toBe(activeOnly.after.activeDate);
+
+    const both = await update({ activeDate: dayFrom(newActive, 2), expirationDate: dayFrom(newActive, 60) });
+    expect(both.success, both.message).toBe(true);
+    expect(await datesNow()).toEqual(both.after);
+  });
+
   const DRY_RUN_CHECKOUT_TEST = 'checkoutShoppingCart test: true records no sale and checks payments (issue #31)';
 
   itLive(DRY_RUN_CHECKOUT_TEST, async () => {

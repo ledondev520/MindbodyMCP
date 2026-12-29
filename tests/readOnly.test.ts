@@ -106,7 +106,7 @@ describe("mode resolution", () => {
 });
 
 describe("tool classification", () => {
-  it("classifies exactly the 18 write tools", () => {
+  it("classifies exactly the known write tools", () => {
     expect([...WRITE_TOOL_NAMES].sort()).toEqual(
       [
         "addClientToClass",
@@ -127,6 +127,7 @@ describe("tool classification", () => {
         "setSessionTypeService",
         "addContactLog",
         "deleteContactLog",
+        "updateClientService",
       ].sort()
     );
     expect(toolAnnotations("checkoutShoppingCart")).toEqual({ readOnlyHint: false, destructiveHint: true });

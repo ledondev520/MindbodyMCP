@@ -244,6 +244,18 @@ export interface ClientServiceWithActivationType {
   SiteId: number;
   ActivationType?: string;
   CannotPayForClassesBeforeActivation?: boolean;
+  Action?: 'None' | 'Added' | 'Updated' | 'Failed' | 'Removed';
+}
+
+export interface UpdateClientServiceRequest {
+  ServiceId: number;
+  ActiveDate?: string;
+  ExpirationDate?: string;
+  Test?: boolean;
+}
+
+export interface UpdateClientServiceResponse {
+  ClientService?: Partial<ClientServiceWithActivationType> | null;
 }
 
 export interface ClientArrival {

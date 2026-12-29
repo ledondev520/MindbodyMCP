@@ -13,6 +13,7 @@ export {
   CONTACT_LOG_START_DATE,
   CONTACT_LOG_END_DATE,
 } from './clientContactLogs.js';
+export { updateClientServiceTool } from './clientServiceDates.js';
 export { getClientCompleteInfoTool } from './clientCompleteInfo.js';
 export { getClientScheduleTool } from './clientSchedule.js';
 export { getClientPurchasesTool } from './clientPurchases.js';
