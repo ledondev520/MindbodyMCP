@@ -22,6 +22,7 @@ export const WRITE_TOOL_NAMES: ReadonlySet<string> = new Set([
   'setSessionTypeService',
   'addContactLog',
   'deleteContactLog',
+  'updateClientService',
 ]);
 
 export const AUTH_WRITE_PATHS: ReadonlySet<string> = new Set(['/usertoken/issue', '/usertoken/renew', '/connect/token']);

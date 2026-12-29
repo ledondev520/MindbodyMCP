@@ -849,6 +849,7 @@ export class MindbodyStub {
   private listening = false;
   sites: Array<Record<string, unknown>> = [STUB_FIXTURES.site];
   private readonly contactLogs: Array<Record<string, unknown>> = CONTACT_LOG_FIXTURES.logs.map((log) => ({ ...log }));
+  private readonly clientServices = STUB_FIXTURES.clientCompleteInfo.ClientServices.map((service) => ({ ...service }));
   private nextContactLogId: number = Math.max(...CONTACT_LOG_FIXTURES.logs.map((log) => Number(log.Id))) + 1;
 
   private constructor() {
@@ -1140,6 +1141,23 @@ export class MindbodyStub {
         status: 200,
         body: { ArrivalAdded: true, ClientService: { Id: 1, Name: 'Stub Service', Remaining: 4 } },
       };
+    });
+
+    this.route('POST', '/client/updateclientservice', (request) => {
+      const body = (request.body ?? {}) as Record<string, any>;
+      const stored = this.clientServices.find((service) => service.Id === body.ServiceId);
+      if (!stored) {
+        return { status: 400, body: { Error: { Code: 'InvalidParameter', Message: 'ServiceId was not found' } } };
+      }
+      const changed = { ...stored };
+      if (body.ActiveDate !== undefined) {
+        const lifetimeMs = Date.parse(`${stored.ExpirationDate}Z`) - Date.parse(`${stored.ActiveDate}Z`);
+        changed.ActiveDate = body.ActiveDate;
+        changed.ExpirationDate = new Date(Date.parse(`${body.ActiveDate}Z`) + lifetimeMs).toISOString().slice(0, 19);
+      }
+      if (body.ExpirationDate !== undefined) changed.ExpirationDate = body.ExpirationDate;
+      if (body.Test !== true) Object.assign(stored, changed);
+      return { status: 200, body: { ClientService: changed } };
     });
 
     this.route('GET', '/client/clientaccountbalances', (request) => {
@@ -1459,7 +1477,7 @@ export class MindbodyStub {
         };
 
     const expiringOnOrAfter = (request.query.StartDate ?? request.query.startDate ?? CLIENT_COMPLETE_INFO_FROZEN_TODAY).slice(0, 10);
-    let services = STUB_FIXTURES.clientCompleteInfo.ClientServices.filter(
+    let services = this.clientServices.filter(
       (service: { ExpirationDate?: string }) => String(service.ExpirationDate).slice(0, 10) >= expiringOnOrAfter
     );
     if (request.query.ShowActiveOnly === 'true' || request.query.showActiveOnly === 'true') {

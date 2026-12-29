@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The SSE transport now requires a bearer token, `MCP_AUTH_TOKEN`, from inbound clients. An SSE server bound to anything other than `127.0.0.1`, `::1` or `localhost` (including the default `0.0.0.0`) refuses to start until `MCP_AUTH_TOKEN` is set, and its clients must send `Authorization: Bearer <token>`. STDIO is unchanged.
 
 ### Added
+- `updateClientService` (#248) changes the active date, the expiration date or both on a pricing option a client already owns, and returns the dates before and after. It is not yet verified against the sandbox (E-8).
 - `getTopClientsByStaff` ranks each team member's highest-spending clients over a date range (default the last 365 days). It reads sales and appointments on the server and returns only the ranking, with how much of the service sales it could credit.
 - `getSales` and `getStaffAppointments` take `summaryOnly`, which returns totals per client, or counts per staff member and status, instead of every row. A busy site's month was too large for one tool result.
 - `getSales` items carry `contractId` (a contract instalment) and `isAccountTopUp` (an `Account Balance Adjustment` line, which Mindbody flags as a service).

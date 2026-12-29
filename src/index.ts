@@ -77,6 +77,7 @@ import {
   getClientContactLogsTool,
   addContactLogTool,
   deleteContactLogTool,
+  updateClientServiceTool,
 } from './tools/clientManagement.js';
 import {
   getServicesTool,
@@ -626,6 +627,38 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
             contactLogId: { type: 'number', description: 'The contact log ID' },
           },
           required: ['clientId', 'contactLogId'],
+        },
+      },
+      {
+        name: 'updateClientService',
+        description:
+          'Change the active date, the expiration date or both on one pricing option (pack) a client already owns. ' +
+          'The purchase is looked up on that client first, and one not found there is refused with no write. ' +
+          'Mindbody also moves the expiration date when only activeDate is sent, so read before and after in the result. ' +
+          'success is true only when a fresh read shows the expected dates. ' +
+          'Not yet verified on the sandbox: that Mindbody takes the purchase ID here, and that test: true saves nothing. ' +
+          'Cannot change the session count or the sale date',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            clientId: { type: 'string', description: 'Client ID' },
+            serviceId: {
+              type: 'number',
+              description:
+                "The client's own purchase: services[].id from getClientCompleteInfo (pass startDate there to include expired ones). Not productId",
+            },
+            activeDate: { type: 'string', description: 'New active date, YYYY-MM-DD, site-local' },
+            expirationDate: {
+              type: 'string',
+              description: 'New expiration date, YYYY-MM-DD, site-local. Must not be before the active date',
+            },
+            test: {
+              type: 'boolean',
+              description:
+                'Dry run (default false): sent as Test. The purchase is read again afterwards, and the call fails if its dates changed',
+            },
+          },
+          required: ['clientId', 'serviceId'],
         },
       },
 
@@ -1467,6 +1500,16 @@ const clientToolHandlers: Record<string, ToolHandler> = {
       args.contactLogId as number
     );
     return jsonResult(deleteResult);
+  },
+  updateClientService: async (args) => {
+    const updateResult = await updateClientServiceTool({
+      clientId: args.clientId as string,
+      serviceId: args.serviceId as number,
+      activeDate: args.activeDate as string | undefined,
+      expirationDate: args.expirationDate as string | undefined,
+      test: args.test as boolean | undefined,
+    });
+    return jsonResult(updateResult);
   },
 };
 

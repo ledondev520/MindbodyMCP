@@ -39,6 +39,7 @@ const STAFF_PATH = '/public/v6/staff/staff';
 const CLIENT_SCHEDULE_PATH = '/public/v6/client/clientschedule';
 const CONTACT_LOGS_PATH = '/public/v6/client/contactlogs';
 const ADD_CONTACT_LOG_PATH = '/public/v6/client/addcontactlog';
+const UPDATE_CLIENT_SERVICE_PATH = '/public/v6/client/updateclientservice';
 const DELETE_CONTACT_LOG_PATH = '/public/v6/client/deletecontactlog';
 
 function cancellationFixture(id: number): Record<string, unknown> {
@@ -74,6 +75,7 @@ const EXPECTED_TOOL_NAMES = [
   'getClientContactLogs',
   'addContactLog',
   'deleteContactLog',
+  'updateClientService',
   'getServices',
   'resolveCheckoutService',
   'getPricingMap',
@@ -365,6 +367,7 @@ describe('tools/list', () => {
       cancelAppointments: 'boolean',
       checkoutShoppingCart: 'boolean',
       updateAppointment: 'boolean',
+      updateClientService: 'boolean',
     });
   });
 
@@ -1092,6 +1095,42 @@ describe('domain — contact logs (read and write)', () => {
       expect(request.query.EndDate).toBe(CONTACT_LOG_END_DATE);
       expect(request.query.Limit).toBe('200');
     }
+  });
+
+  itE2E('updateClientService sends one POST, and getClientCompleteInfo then returns the new dates', async () => {
+    const walletArguments = { clientId: STUB_FIXTURES.clientId, startDate: '2000-01-01' };
+    const datesOnWallet = async () => {
+      const wallet = resultJson(await client.callTool({ name: 'getClientCompleteInfo', arguments: walletArguments }));
+      const { activeDate, expirationDate } = wallet.services.find((service: any) => service.id === 7102);
+      return { activeDate, expirationDate };
+    };
+    const update = async (dates: Record<string, unknown>) =>
+      resultJson(
+        await client.callTool({
+          name: 'updateClientService',
+          arguments: { clientId: STUB_FIXTURES.clientId, serviceId: 7102, ...dates },
+        })
+      );
+    const original = await datesOnWallet();
+
+    const dryRun = await update({ activeDate: '2026-03-01', test: true });
+    expect(dryRun).toMatchObject({ success: true, dryRun: true });
+    expect(await datesOnWallet()).toEqual(original);
+
+    stub.resetLog();
+    const changed = await update({ activeDate: '2026-02-11' });
+    expect(changed).toMatchObject({
+      success: true,
+      before: original,
+      after: { activeDate: '2026-02-11T00:00:00', expirationDate: '2026-08-11T00:00:00' },
+    });
+    const posts = stub.requestsTo(UPDATE_CLIENT_SERVICE_PATH, 'POST');
+    expect(posts.map((post) => post.body)).toEqual([{ ServiceId: 7102, ActiveDate: '2026-02-11T00:00:00' }]);
+    expect(await datesOnWallet()).toEqual(changed.after);
+
+    const restored = await update({ activeDate: '2026-02-01', expirationDate: '2026-08-01' });
+    expect(restored.success).toBe(true);
+    expect(await datesOnWallet()).toEqual(original);
   });
 
   itE2E('addContactLog sends the documented body, returns the new log ID, and the log reads back with its CreatedBy', async () => {
@@ -2802,6 +2841,7 @@ const WRITE_TOOL_CALLS: Record<string, Record<string, unknown>> = {
   setSessionTypeService: { sessionTypeId: 1, tier: 'senior', serviceId: 2 },
   addContactLog: { clientId: STUB_FIXTURES.clientId, contactMethod: 'Email', test: true },
   deleteContactLog: { clientId: STUB_FIXTURES.clientId, contactLogId: 1 },
+  updateClientService: { clientId: STUB_FIXTURES.clientId, serviceId: 7102, activeDate: '2026-02-01', test: true },
 };
 
 function snapshotDir(dir: string): Record<string, string> {

@@ -224,6 +224,23 @@ Delete one contact log by ID for one client (`DELETE /client/deletecontactlog`, 
 
 **Returns:** `{ success: true, deleted: true, contactLogId, message }`, or `{ success: false, message }` when refused or when the DELETE fails. A failed write is never retried.
 
+### `updateClientService`
+Change the active date, the expiration date or both on one pricing option (pack) a client already owns (`POST /client/updateclientservice`). Write tool: hidden from `tools/list` and refused on `tools/call` in read-only mode, before any request.
+
+**Not yet verified against the sandbox (E-8):** whether Mindbody's `ServiceId` is the purchase's own ID, whether it honours both dates in one request, and whether `Test: true` saves nothing. The tool sends the purchase's own ID and checks the result, as described below. That check cannot prevent a wrong record from being changed, so settle E-8 before using the tool on a live site.
+
+**Parameters:**
+- `clientId` (required): Client ID
+- `serviceId` (required): The client's own purchase, `services[].id` from `getClientCompleteInfo` (pass `startDate: "2000-01-01"` there to include expired purchases). Not `productId`, which is the pricing option every buyer shares
+- `activeDate`, `expirationDate` (at least one): YYYY-MM-DD, site-local, sent as `T00:00:00`. The spec says a new active date also moves the expiration date, and a new expiration date leaves the active date alone
+- `test` (optional, default false): Dry run, sent as `Test: true`
+
+**Refused with no POST:** neither date, an invalid date, an expiration date before the active date (the one given, or the one the purchase has when only `expirationDate` is given), a `serviceId` above the request's int32 limit, a purchase not found on that client, or a failed lookup.
+
+**Returns:** `{ success, serviceId, serviceName, before, after, accepted, dryRun, message }`, where `before` and `after` are `{ activeDate, expirationDate }`. The purchase is read again after the POST, and `success` is true only when that read shows the expected dates. With only `activeDate`, `after.expirationDate` is whatever Mindbody then holds. `accepted: true` with `success: false` means Mindbody took the request but the result was not as expected: a date differs, a dry run changed the dates, the read-back failed, or Mindbody answered for a different purchase ID. If only one of two dates was honoured, the message says to set them in two calls. A 5xx or lost response is never retried and the message says the outcome is unknown.
+
+The session count and the sale date cannot be changed.
+
 ### `getClientPurchases`
 A client's purchase history with prices (`GET /client/clientpurchases`, every page fetched, list key `Purchases`). Read-only. Use it to value what a client bought, to check for an existing sale before a `checkoutShoppingCart` (a one-day window), or to read a sale back afterwards by `saleId`, including a web-app sale at an overridden price (it reads back as plain `price`/`unitPrice`; there is no override flag).
 

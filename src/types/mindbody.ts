@@ -246,6 +246,17 @@ export interface ClientServiceWithActivationType {
   CannotPayForClassesBeforeActivation?: boolean;
 }
 
+export interface UpdateClientServiceRequest {
+  ServiceId: number;
+  ActiveDate?: string;
+  ExpirationDate?: string;
+  Test?: boolean;
+}
+
+export interface UpdateClientServiceResponse {
+  ClientService?: Partial<ClientServiceWithActivationType> | null;
+}
+
 export interface ClientArrival {
   ArrivalProgramID: number;
   ArrivalProgramName?: string;

@@ -496,10 +496,10 @@ in [Review-blocker gates (Phase 1)](#review-blocker-gates-phase-1) above.
   What the E2E suite actually does, top to bottom:
 
   1. Starts `tests/support/mindbody-stub.ts`, a `node:http` server on an ephemeral
-     **loopback** port that serves `POST /public/v6/usertoken/issue` plus 28 endpoints with Mindbody-shaped payloads:
+     **loopback** port that serves `POST /public/v6/usertoken/issue` plus these endpoints with Mindbody-shaped payloads:
      `/client/clients`, `/client/addclient`, `/client/updateclient`,
      `/client/clientvisits`, `/client/clientaccountbalances`,
-     `/client/activeclientmemberships`, `/client/clientschedule`, `/client/addarrival`,
+     `/client/activeclientmemberships`, `/client/clientschedule`, `/client/addarrival`, `/client/updateclientservice`,
      `/class/classes`, `/class/classdescriptions`, `/class/waitlistentries`,
      `/class/classschedules`, `/staff/staff`,
      `/sale/services`, `/sale/packages`, `/sale/products`, `/sale/contracts`,
