@@ -53,6 +53,7 @@ git checkout vX.Y.Z
 bun install --frozen-lockfile
 ```
 
-Start the clients again. The server reports its version when a client connects.
+Start the clients again. The server reports its version when a client connects. Grok Bot also keeps an old tool
+list for up to 7 days: [refresh it](SETUP.md#refresh-grok-bots-tool-list-after-an-upgrade).
 
 **Roll back:** do the same with the previous tag. Read the changelog first: a major version can need different settings.

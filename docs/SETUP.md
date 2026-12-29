@@ -289,6 +289,43 @@ claude mcp list
 
 Both should show `✔ Connected`. If `mindbody-prod` shows `✘ Failed to connect`, a reference is probably wrong or 1Password has not approved the launch. Run `op read "op://<vault>/<item>/<field>"` for each reference to check it resolves.
 
+## Step 5c: Configure Grok Bot (Windows)
+
+Whatever Grok Bot reads from Mindbody, client personal data included, goes to its cloud AI provider. Get the
+site owner's agreement before you connect it to production.
+
+First install the production token and references ([`SECRETS.md`](SECRETS.md)) and a release clone
+([`RELEASING.md`](RELEASING.md#running-production-from-a-release)). Then add a local (stdio) connector in Grok
+Bot's connector settings, with your own paths:
+
+| Field | Value |
+|---|---|
+| Name | `mindbody` |
+| Command | Full path to `bun.exe` (`(Get-Command bun).Source` in PowerShell prints it) |
+| Arguments, one per item | `run`, `C:\path\to\MindbodyMCP-live\scripts\mcp-launch.ts`, `prod`, `--read-only` |
+| Environment variables | None |
+
+To check it, start a new chat and ask for `getLocations`, which returns no client data.
+
+### Refresh Grok Bot's tool list after an upgrade
+
+Grok Bot saves each connector's tool list for up to 7 days, and restarting it does not refresh the list. After an
+upgrade, new tools can be missing and removed ones can still be listed. To refresh it:
+
+1. Update the release clone and restart Grok Bot ([`RELEASING.md`](RELEASING.md#running-production-from-a-release)).
+2. In PowerShell, move the saved list out of the folder. If you gave the connector another name, replace
+   `mindbody` in `user-mindbody` with it:
+
+   ```powershell
+   Get-ChildItem "$env:USERPROFILE\.grokbot\desktop-mcp-tool-catalog\entry-*.json" |
+     Where-Object { (Get-Content $_ -Raw | ConvertFrom-Json).serverIdentifier -eq 'user-mindbody' } |
+     Move-Item -Destination $env:TEMP -Force
+   ```
+
+3. Start a new chat. Grok Bot fetches the current list when it next connects.
+
+The saved list holds only tool names and descriptions, so moving it does not affect the connector or its settings.
+
 ## Step 6: Verify Integration
 
 ### Test in Claude
