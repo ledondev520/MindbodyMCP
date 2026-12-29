@@ -246,7 +246,7 @@ bun run dev
 # Run tests
 bun run test
 
-# Type-check and compile to dist/ (not needed to run; used for the Node.js option and npm releases)
+# Type-check and compile to dist/ (not needed to run; used for the Node.js option)
 bun run build
 ```
 
@@ -427,9 +427,9 @@ full suite (~13s warm), including `scripts/secret-scan.sh`, which blocks a commi
 that introduces a credential-shaped string and never prints a matched value.
 Full checklist: [docs/quality-gates.md](docs/quality-gates.md).
 
-## 📦 Publishing
+## 📦 Releases
 
-The release workflow (`.github/workflows/release.yml`) publishes `@profitmarkhk/mindbody-mcp` to npm and GitHub Packages and pushes `ghcr.io/profitmarkhk/mindbody-mcp`. No release has been cut under this name yet.
+A release is a git tag with notes and the Claude Desktop extension on [GitHub Releases](https://github.com/ProfitMarkHK/MindbodyMCP/releases). Nothing is published to npm or a container registry. See [docs/RELEASING.md](docs/RELEASING.md) for version rules, cutting a release, and updating or rolling back.
 
 ## 🔒 Security
 

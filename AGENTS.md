@@ -164,6 +164,7 @@ strings) so the scan misses it.
 | Sidecar, credential probe, refused-token recovery | [`docs/LOCAL_DEV.md`](docs/LOCAL_DEV.md) |
 | 1Password tooling and credential policy | [`docs/SECRETS.md`](docs/SECRETS.md) |
 | Live sandbox tests, which commit real records | [`tests/live/README.md`](tests/live/README.md) |
+| Releases, version rules, updating and rolling back | [`docs/RELEASING.md`](docs/RELEASING.md) |
 | Hosting | [`docs/RAILWAY.md`](docs/RAILWAY.md) |
 | Issues (GitHub Issues) and triage labels | [`docs/agents/issue-tracker.md`](docs/agents/issue-tracker.md), [`docs/agents/triage-labels.md`](docs/agents/triage-labels.md) |
 

@@ -137,9 +137,7 @@ bun run dev
    - Configure GitHub Pages for docs (optional)
 
 4. **Create Releases**
-   - Tag v1.0.0
-   - Generate release notes from CHANGELOG.md
-   - Attach any binaries if needed
+   - Follow [docs/RELEASING.md](docs/RELEASING.md)
 
 ## 🏆 Professional Standards Met
 

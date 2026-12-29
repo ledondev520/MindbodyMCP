@@ -7,12 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-29
+
+The first release under this repository. Versions 2.0.3 and 2.0.4 were never released; their changes are listed here.
+
 ### Breaking Changes
 - `MINDBODY_AUTH_MODE` is replaced by two settings (#192): `MINDBODY_DEPLOYMENT` (`local`, the default, or `remote`) and `MINDBODY_CREDENTIAL` (`shared`, the default, or `oauth`). Only local + shared, local + oauth and remote + oauth are allowed; any other combination or value refuses startup. `per-user` becomes remote + oauth. Remote requires `http` behind Cloudflare Access. A local server serves `http` only on a loopback host, so an internet-facing `http` server with the shared login no longer starts. The Docker image sets remote + oauth.
 - Read-only mode is on by default for every site, sandbox and production alike. While it is on, write tools are hidden from `tools/list` and refused on `tools/call` (including `test` dry runs) before any tool code runs, and only `GET`, `HEAD` and `OPTIONS` reach Mindbody, plus the auth POSTs `/usertoken/issue`, `/usertoken/renew` and `/connect/token`. A deployment that writes must now opt in: set `MCP_READ_ONLY=false` or pass `--allow-writes`; `--read-only` (alias `--no-writes`) forces it on, and a flag wins over the variable. `MCP_READ_ONLY` accepts `true`, `1`, `false` or `0` in any case; any other value refuses startup, with or without a flag. The sandbox launchers (`dev:sandbox`, `launch:sandbox`, the sandbox sidecar) set `MCP_READ_ONLY=false` unless it is already set, so sandbox writes work as before. `launch:prod` stays read-only even with `MCP_READ_ONLY=false` in the shell; writes through it need `--allow-writes --confirm-prod-writes`, and `--confirm-prod-writes` is refused on any other profile.
 - The SSE transport now requires a bearer token, `MCP_AUTH_TOKEN`, from inbound clients. An SSE server bound to anything other than `127.0.0.1`, `::1` or `localhost` (including the default `0.0.0.0`) refuses to start until `MCP_AUTH_TOKEN` is set, and its clients must send `Authorization: Bearer <token>`. STDIO is unchanged.
 
 ### Added
+- Releases: pushing a `vX.Y.Z` tag now checks the commit and creates a GitHub release with that version's notes and the Claude Desktop extension. `docs/RELEASING.md` covers choosing a version, releasing, and updating or rolling back a production install.
 - `updateClientService` (#248) changes the active date, the expiration date or both on a pricing option a client already owns, and returns the dates before and after. Checked on production with a test account (E-8).
 - `getTopClientsByStaff` ranks each team member's highest-spending clients over a date range (default the last 365 days). It reads sales and appointments on the server and returns only the ranking, with how much of the service sales it could credit.
 - `getSales` and `getStaffAppointments` take `summaryOnly`, which returns totals per client, or counts per staff member and status, instead of every row. A busy site's month was too large for one tool result.
@@ -76,7 +81,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `purchaseContract` sends `useAccountCredit` and reads the flat response the sandbox returns, matching observed sandbox behaviour (ADR 0001).
 - `getBookableItems` returns availability windows rather than bookable slots; book only at a start time from `getActiveSessionTimes`.
 - The pagination gate (Gate 13) uses the TypeScript compiler to find paginated reads, with a minimum count per source root.
-- CI fails the build on type, test, build and audit errors, and the release workflow runs a shared preflight before publishing.
+- CI fails the build on type, test, build and audit errors.
 - Replaced relaxed types across the server and tests: `catch (error: any)` now uses `unknown`-narrowing through `errorMessage()` helpers, and `Record<string, any>` / `CacheEntry<any>` / `post(…data?: any)` are `unknown`-typed.
 - Typed the client domain against the OpenAPI spec: `fetchAllPages<any>` and ad-hoc `(row: any)` mappers are now spec-derived types (`Client`, `Visit`, `ClientMembership`, `ClientContract`, and the POST response wrappers).
 
@@ -183,6 +188,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `ClientMembership.IconCode` was typed `number`; it is a string on the wire (e.g. `"6"`). Retyped to `string` everywhere, after a live sandbox probe.
 
 ### Removed
+- The release workflow's publishing to npm, GitHub Packages and the GitHub container registry, and its Bun executable. None had been used under this name.
 - The systemd unit `deploy/mindbody-mcp-sse.service`. It could not start as written, and it had no way to receive credentials except a plain-text file. Use Railway for a hosted deployment.
 - Removed `docker-compose.yml` and `deploy/k8s-deployment.yaml`, and the Docker Compose and Kubernetes instructions in `docs/SSE_DEPLOYMENT.md`. The image refuses the SSE transport both files selected, so their SSE services exited at startup. The `Dockerfile` stays; use Railway for a hosted deployment.
 - Dead code with no caller: unused request and response types, date helpers, the unused general cache, an unused cache method, two unread error marker fields, an unused constant, the `rimraf` dev dependency, the root `.npmignore`, `docs/swagger-ui.html` and `tests/test-bun-compat.ts`. No tool changes behaviour.
@@ -198,7 +204,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `wrangler` dev dependency and the `ws` override it needed. No project script used wrangler, and nothing else needed the override. `npx wrangler` no longer finds a local copy here; use a global install.
 - The startup check that refused a set `MINDBODY_AUTH_MODE`. The variable is now ignored, whatever its value: the server starts with what `MINDBODY_DEPLOYMENT` and `MINDBODY_CREDENTIAL` say, and with neither set that is local + shared, so a leftover `per-user` on stdio or SSE now uses the shared login. Set the two settings instead.
 - The copy of the DNS-rebinding settings passed to the MCP SDK's SSE transport. The server's own Host and Origin check runs first on every `GET /sse` and `POST /sse` with the same settings, so the SDK's check could never reject anything. Requests are accepted and refused as before.
-- The secret scan repeated in each of the four publish jobs of the release workflow. The `preflight` job still runs it on the same commit, and no publish job starts unless `preflight` passes.
 - Two token tests in `tests/auth-fail-closed.test.ts` (bearer attached, expired token re-issued) that repeated the OAuth tests in `tests/e2e-mcp-server.test.ts`.
 - End-to-end refusal tests that repeated the tool-level tests of the same guards (checkout, appointments, enrollments, class cancels and `getClientCompleteInfo`). The guards are unchanged and the tool-level tests stay.
 

@@ -8,16 +8,16 @@ An administrator does [Part 1](#part-1-administrator). The person using the Mac 
 
 1. **Create a separate 1Password vault** holding one item with only these four values: the API key, the site ID, and the client ID and client secret of the production Web OAuth client for local use. Register that client's redirect as exactly `https://127.0.0.1:8787/callback`. Do not share the main production vault: it also holds the shared source login. A separate Mindbody API key for each person lets you withdraw one without affecting the others.
 2. **Share that vault** with the person, view only.
-3. **Build the extension** from a checkout of this repository, after `bun install`:
+3. **Get the extension.** Download the `.mcpb` file from the latest [GitHub release](https://github.com/ProfitMarkHK/MindbodyMCP/releases), or build it from a checkout of this repository, after `bun install`:
 
    ```bash
    bun run build:extension
    ```
 
-   It writes `build/mindbody-read-only-<version>.mcpb`. The file holds no credentials.
+   The build writes `build/mindbody-read-only-<version>.mcpb`. The file holds no credentials.
 4. **Send the person** the `.mcpb` file and Part 2 of this page.
 
-**To send an update:** raise `version` in `package.json`, build again and send the new file.
+**To send an update:** [cut a release](RELEASING.md) and send its `.mcpb` file.
 
 **When someone leaves:** deactivate their Mindbody staff login, deactivate their API key, and remove them from the vault. Signing out on the Mac only deletes the sign-in stored there. They have seen the OAuth client secret, so replace that client if you need to be certain; doing so signs out everyone who uses it.
 
