@@ -148,7 +148,7 @@ The server provides the tools below, grouped by category:
 - `getClassVisits` - Attendance and sign-in status for a class. Returns client ids, not client names: the endpoint returns no client object
 
 ### 👥 Client Management
-- `getClients` - Search and retrieve clients
+- `getClients` - Search and retrieve clients, with staff notes, alerts and relationships. Relationships appear only between clients passed together in `clientIds`
 - `addClient` - Register new clients
 - `updateClient` - Update client information
 - `getClientVisits` - View attendance history
@@ -163,7 +163,7 @@ The server provides the tools below, grouped by category:
 - `deleteContactLog` - Delete one contact log by ID for one client; the log must be found on that client first, otherwise the call is refused and no DELETE is sent
 - `updateClientService` - Change the active date, the expiration date or both on a pack a client already owns. It refuses a pack that is not on that client, reports the dates before and after, and succeeds only when a fresh read shows them; `test: true` is a dry run. Changing only the active date moves the expiration date by the same number of days
 - `getClientPurchases` - A client's purchase history with prices (read-only): price, amount paid, discount, tax, account-payment flag, and the sale's items and payments. Default window: the last 365 days through today in the site timezone; a lone `endDate` starts 365 days before it, and a lone `startDate` runs through today or its own day if later; `saleId` reads one sale back. Sale times are site-local; do not convert them
-- `getClientCompleteInfo` - A client's whole wallet in one call: account balance, services, contracts, memberships and arrivals. Optional sandbox-verified parameters: `requiredClientData` (subset of collections), `showActiveOnly` (services that can pay now), `startDate` (include expired purchase history)
+- `getClientCompleteInfo` - A client's whole wallet in one call: account balance, staff notes and alerts, services, contracts, memberships and arrivals. Optional sandbox-verified parameters: `requiredClientData` (subset of collections), `showActiveOnly` (services that can pay now), `startDate` (include expired purchase history)
 
 ### 💰 Sales & Commerce
 - `getServices` - View available services. `priority` is the string "High"/"Medium"/"Low" and `taxIncludedAmount` is a money amount, because that is what the API defines

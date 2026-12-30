@@ -107,6 +107,19 @@ export interface Program {
   ScheduleType?: string;
 }
 
+export interface Relationship {
+  Id?: number;
+  RelationshipName1?: string;
+  RelationshipName2?: string;
+}
+
+export interface ClientRelationship {
+  RelatedClientId?: string;
+  RelatedUniqueId?: number;
+  Relationship?: Relationship | null;
+  RelationshipName?: string;
+}
+
 export interface Client {
   Id: string;
   FirstName: string;
@@ -131,6 +144,10 @@ export interface Client {
   MembershipIcon?: number;
   AccountBalance?: number;
   ClientCreditCard?: ClientCreditCard;
+  Notes?: string | null;
+  YellowAlert?: string | null;
+  RedAlert?: string | null;
+  ClientRelationships?: ClientRelationship[] | null;
 }
 
 export interface ClientSuspensionInfo {

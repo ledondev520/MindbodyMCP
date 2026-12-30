@@ -3,6 +3,7 @@ import { classCache, SimpleCache } from '../cache/index.js';
 import { ClientServiceWithActivationType, GetClientCompleteInfoResponse } from '../types/mindbody.js';
 import { toContract, toMembership } from './clientAccount.js';
 import { nameFor } from './clientActivity.js';
+import { toClientStaffDetails, type ClientStaffDetails } from './clientStaffDetails.js';
 import { locationNames } from './lookups.js';
 
 function toService(service: ClientServiceWithActivationType) {
@@ -55,6 +56,7 @@ function toClient(record: GetClientCompleteInfoResponse['Client']) {
     firstName: record.FirstName,
     lastName: record.LastName,
     accountBalance: record.AccountBalance,
+    ...toClientStaffDetails(record),
   };
 }
 
@@ -89,7 +91,7 @@ export async function getClientCompleteInfoTool(
     firstName: string;
     lastName: string;
     accountBalance?: number;
-  };
+  } & ClientStaffDetails;
   services: Array<ReturnType<typeof toService>>;
   contracts: Array<ReturnType<typeof toContract>>;
   memberships: Array<ReturnType<typeof toMembership>>;

@@ -73,6 +73,38 @@ class UrlRecordingClient implements IMindbodyClient {
   }
 }
 
+const staffDetailsFixture = {
+  Notes: "Prefers mornings",
+  YellowAlert: "Waiver expires soon",
+  RedAlert: "Nut allergy",
+  ClientRelationships: [
+    {
+      RelatedClientId: "c-2",
+      RelatedUniqueId: 1002,
+      RelationshipName: "Parent",
+      Relationship: { Id: 7, RelationshipName1: "Parent", RelationshipName2: "Child" },
+    },
+    { RelatedClientId: "c-3", RelatedUniqueId: 1003, RelationshipName: "Sibling", Relationship: null },
+    { RelatedClientId: "c-4", Relationship: { RelationshipName1: "Guardian" } },
+  ],
+};
+
+const mappedStaffDetails = {
+  notes: "Prefers mornings",
+  yellowAlert: "Waiver expires soon",
+  redAlert: "Nut allergy",
+  clientRelationships: [
+    {
+      relatedClientId: "c-2",
+      relatedUniqueId: 1002,
+      relationshipName: "Parent",
+      relationship: { id: 7, relationshipName1: "Parent", relationshipName2: "Child" },
+    },
+    { relatedClientId: "c-3", relatedUniqueId: 1003, relationshipName: "Sibling", relationship: undefined },
+    { relatedClientId: "c-4", relationship: { relationshipName1: "Guardian" } },
+  ],
+};
+
 const clientsFixture = {
   Clients: [
     {
@@ -98,6 +130,7 @@ const clientsFixture = {
       EmergencyContactInfoName: "Alan Turing",
       EmergencyContactInfoPhone: "555-0199",
       EmergencyContactInfoRelationship: "Spouse",
+      ...staffDetailsFixture,
     },
     {
       Id: "c-2",
@@ -175,7 +208,24 @@ describe("getClientsTool (C-14)", () => {
       createdDate: "2026-01-04T10:00:00",
       status: "Active",
       membershipIcon: 4,
+      ...mappedStaffDetails,
     });
+  });
+
+  it("omits absent or null notes and alerts, and maps absent or null relationships to an empty list", async () => {
+    const result = await getClientsTool(undefined, undefined, undefined, undefined, makeClient({
+      Clients: [
+        { Id: "c-1", FirstName: "Grace", LastName: "Hopper" },
+        { Id: "c-2", FirstName: "Alan", LastName: "Turing", Notes: null, YellowAlert: null, RedAlert: null, ClientRelationships: null },
+      ],
+    }));
+
+    for (const row of JSON.parse(JSON.stringify(result.clients))) {
+      expect(row).not.toHaveProperty("notes");
+      expect(row).not.toHaveProperty("yellowAlert");
+      expect(row).not.toHaveProperty("redAlert");
+      expect(row.clientRelationships).toEqual([]);
+    }
   });
 
   it("sends a spec-valid query, and a bogus one is rejected", async () => {
@@ -868,6 +918,7 @@ describe("getClientCompleteInfoTool", () => {
       firstName: "Grace",
       lastName: "Hopper",
       accountBalance: -42.5,
+      clientRelationships: [],
     });
     expect(result.services).toEqual([
       {
@@ -927,6 +978,17 @@ describe("getClientCompleteInfoTool", () => {
     ]);
 
     expect(client.gets.filter((g) => g.url.endsWith("/client/clientcompleteinfo")), "the wallet is one request").toHaveLength(1);
+  });
+
+  it("maps the client's notes, alerts and relationships", async () => {
+    const client = new RoutedClient({
+      "/client/clientcompleteinfo": {
+        Client: { Id: "c-1", FirstName: "Grace", LastName: "Hopper", ...staffDetailsFixture },
+      },
+    });
+    const result = await getClientCompleteInfoTool("c-1", {}, client, emptyCache());
+
+    expect(result.client).toMatchObject(mappedStaffDetails);
   });
 
   it("sends only ClientId when no options are given, so the API's default window applies", async () => {

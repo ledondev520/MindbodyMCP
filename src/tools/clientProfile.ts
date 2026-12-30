@@ -2,6 +2,7 @@ import { mindbodyClient, type IMindbodyClient } from '../api/client.js';
 import { fetchClientsByIds } from '../utils/clientBatch.js';
 import { nonBooleanFlagRefusal } from '../utils/booleanFlags.js';
 import { errorMessage } from '../utils/errors.js';
+import { toClientStaffDetails, type ClientStaffDetails } from './clientStaffDetails.js';
 import {
   AddClientResponse,
   ClientWithSuspensionInfo,
@@ -41,7 +42,7 @@ export async function getClientsTool(
     createdDate: string;
     status: string;
     membershipIcon?: number;
-  }>;
+  } & ClientStaffDetails>;
   totalClients: number;
 }> {
   const { items: clientRows, totalResults } = await fetchClientsByIds<ClientWithSuspensionInfo>(
@@ -80,6 +81,7 @@ export async function getClientsTool(
     createdDate: client.CreationDate,
     status: client.Status,
     membershipIcon: client.MembershipIcon,
+    ...toClientStaffDetails(client),
   }));
 
   return {
