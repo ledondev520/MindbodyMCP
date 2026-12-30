@@ -339,3 +339,27 @@ export interface ClientPurchaseRecord {
   Returned?: boolean;
   Quantity?: number;
 }
+
+export interface StaffSessionType {
+  StaffId: number;
+  Type: string;
+  Id: number;
+  Name: string;
+  NumDeducted?: number;
+  ProgramId?: number;
+  Category?: string;
+  CategoryId?: number;
+  Subcategory?: string;
+  SubcategoryId?: number;
+  TimeLength?: number;
+  PrepTime?: number;
+  FinishTime?: number;
+}
+
+export interface GetStaffSessionTypesRequest {
+  StaffId: number;
+  ProgramIds?: number[];
+  OnlineOnly?: boolean;
+  Limit?: number;
+  Offset?: number;
+}

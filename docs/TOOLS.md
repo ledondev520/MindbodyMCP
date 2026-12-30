@@ -482,6 +482,21 @@ Get session types (class formats, appointment types).
 - `programIds` (optional): Filter by programs
 - `onlineOnly` (optional): Online sessions only
 
+### `getStaffSessionTypes`
+Get the session types one staff member is set up for, with that person's own appointment length. `getSessionTypes` returns only the site's default length. Read-only: `GET /staff/sessiontypes`.
+
+**Parameters:**
+- `staffId` (required): One staff ID, from `getStaff`
+- `type` (optional): `Class`, `Enrollment`, `Appointment`, `Resource`, `Media` or `Arrival`. The endpoint has no such filter, so the server reads every row and filters afterwards
+- `programIds` (optional): Filter by programs
+- `onlineOnly` (optional, default false): Only session types that can be booked online
+
+**Returns:** `{ staffId, sessionTypes, totalSessionTypes, note? }`. Each session type has `id`, `name`, `type`, `timeLength`, `prepTime` and `finishTime` (minutes), `numDeducted`, `programId`, `category`, `categoryId`, `subcategory` and `subcategoryId`. `totalSessionTypes` counts the rows returned after the `type` filter.
+
+**Pay rates are left out.** Mindbody also sends `PayRateType` and `PayRateAmount`. The tool drops both, because they are one person's pay.
+
+**Permission.** The spec requires a signed-in Mindbody user with the `ManageStaffPayRates` permission. When Mindbody answers 401 or 403, the error names that permission and quotes Mindbody's message when there is one. How Mindbody answers a user without the permission has not been observed. In case it answers with an empty list, a result with no rows from Mindbody carries a `note` saying the permission may be missing.
+
 ### `getStaff`
 Get all staff members.
 

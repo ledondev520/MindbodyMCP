@@ -4,6 +4,7 @@ import { usesCallerTokens } from './authMode.js';
 import { errorMessage } from '../utils/errors.js';
 import { assertMethodAllowed, isReadOnlyMode } from '../readOnly.js';
 import { PageReadAhead, withRequestSlot } from './pageReadAhead.js';
+import { isRefusedStatus, RefusedRequestError } from './refusedRequestError.js';
 import { UnknownWriteOutcomeError } from './unknownWriteOutcomeError.js';
 import { mayHaveReachedMindbodyUnanswered } from './writeOutcome.js';
 import { classifyFailure, isReplayableMethod, nextStep, type RetryState } from './retryPolicy.js';
@@ -175,17 +176,20 @@ export class MindbodyApiClient implements IMindbodyClient {
     if (axios.isAxiosError(error)) {
       const data = error.response?.data;
       if (isMindbodyErrorBody(data)) {
-        return new Error(`Mindbody API Error: ${data.Error.Message ?? ''} (Code: ${String(data.Error.Code)})`);
+        const message = `Mindbody API Error: ${data.Error.Message ?? ''} (Code: ${String(data.Error.Code)})`;
+        const status = error.response?.status;
+        return isRefusedStatus(status) ? new RefusedRequestError(message, status) : new Error(message);
       }
 
       if (error.response) {
         const status = error.response.status;
         const statusText = error.response.statusText;
-        if (status === 401 || status === 403) {
-          return new Error(
+        if (isRefusedStatus(status)) {
+          return new RefusedRequestError(
             `Mindbody Auth Error (${status}): ${statusText}. ` +
             `Check that your MINDBODY_API_KEY is valid and activated for site ${process.env.MINDBODY_SITE_ID}. ` +
-            `If using source credentials, verify MINDBODY_SOURCE_NAME and MINDBODY_SOURCE_PASSWORD are correct.`
+            `If using source credentials, verify MINDBODY_SOURCE_NAME and MINDBODY_SOURCE_PASSWORD are correct.`,
+            status
           );
         }
         return new Error(`API Error: ${status} - ${statusText}`);

@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `getStaffSessionTypes` (#250) lists the session types one staff member is set up for, with that person's own length, prep and finish times. It needs a Mindbody user with the `ManageStaffPayRates` permission and says so when refused. Pay rates are never returned.
+
 ## [3.0.0] - 2026-12-29
 
 The first release under this repository. Versions 2.0.3 and 2.0.4 were never released; their changes are listed here.

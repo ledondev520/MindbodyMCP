@@ -245,6 +245,24 @@ export const STUB_FIXTURES = {
     ClientArrivals: [{ ArrivalProgramID: 21, ArrivalProgramName: 'Front Desk', CanAccess: true, LocationsIDs: [1] }],
   },
 
+  staffSessionType: {
+    StaffId: 42,
+    Type: 'Appointment',
+    Id: 9,
+    Name: 'Personal Training',
+    NumDeducted: 1,
+    ProgramId: 3,
+    Category: 'Appointment',
+    CategoryId: 11,
+    Subcategory: 'One to One',
+    SubcategoryId: 12,
+    TimeLength: 75,
+    PrepTime: 5,
+    FinishTime: 10,
+    PayRateType: 'Flat',
+    PayRateAmount: 987.65,
+  },
+
   sessionType: {
     Id: 9,
     Name: 'Personal Training',
@@ -1262,6 +1280,10 @@ export class MindbodyStub {
       const sites = this.sites.filter((site) => wanted.length === 0 || wanted.includes(String(site.Id)));
       return listResponse('Sites', sites, request.query);
     });
+
+    this.route('GET', '/staff/sessiontypes', (request) =>
+      listResponse('StaffSessionTypes', [STUB_FIXTURES.staffSessionType], request.query)
+    );
 
     this.route('GET', '/site/sessiontypes', (request) =>
       listResponse('SessionTypes', [STUB_FIXTURES.sessionType], request.query)

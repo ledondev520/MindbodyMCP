@@ -19,7 +19,7 @@ export function readServerSources(srcDir: string): string[] {
     .map((file) => readFileSync(join(srcDir, file), 'utf-8'));
 }
 
-export type IdKey = 'locationId' | 'appointmentSessionTypeId' | 'classId' | 'clientId';
+export type IdKey = 'locationId' | 'appointmentSessionTypeId' | 'classId' | 'clientId' | 'staffId';
 
 export interface HarvestedId {
   value: string;
@@ -86,7 +86,8 @@ export const KEY_ONLY_PLANS: readonly PathPlan[] = [
   },
   { path: '/site/resources', params: fixed() },
   { path: '/site/activationcode', params: fixed() },
-  { path: '/staff/staff', params: fixed() },
+  { path: '/staff/staff', params: fixed(), harvest: harvestOne('staffId', 'StaffMembers', 'Id', (row) => Number(row.Id) > 0) },
+  { path: '/staff/sessiontypes', params: needs('staffId', (id) => ({ StaffId: id })) },
   { path: '/class/classdescriptions', params: fixed() },
   {
     path: '/class/classes',

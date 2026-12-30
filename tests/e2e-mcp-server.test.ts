@@ -96,6 +96,7 @@ const EXPECTED_TOOL_NAMES = [
   'getPrograms',
   'getResources',
   'getSessionTypes',
+  'getStaffSessionTypes',
   'getActivationCode',
   'getStaffAppointments',
   'addAppointment',
@@ -2716,6 +2717,27 @@ describe('domain — service definitions', () => {
     expect(request.query['ProgramIds[]']).toBe('3');
     expect(request.query.OnlineOnly).toBe('false');
     expect(request.query.Limit).toBe('200');
+  });
+
+  itE2E("getStaffSessionTypes returns the staff member's own length and sends the documented filters", async () => {
+    stub.resetLog();
+
+    const result = await client.callTool({
+      name: 'getStaffSessionTypes',
+      arguments: { staffId: 42, type: 'Appointment', programIds: [3, 5], onlineOnly: true },
+    });
+    expect(result.isError).toBeFalsy();
+
+    const payload = resultJson(result);
+    expect(payload.staffId).toBe(42);
+    expect(payload.sessionTypes[0]).toMatchObject({ id: 9, timeLength: 75, prepTime: 5, finishTime: 10 });
+    expect(resultText(result)).not.toContain('987.65');
+
+    const [request] = stub.requestsTo('/public/v6/staff/sessiontypes', 'GET');
+    expect(request.query.StaffId).toBe('42');
+    expect(request.queryAll['ProgramIds[]']).toEqual(['3', '5']);
+    expect(request.query.OnlineOnly).toBe('true');
+    expect(request.query, 'the endpoint documents no type filter').not.toHaveProperty('Type');
   });
 });
 

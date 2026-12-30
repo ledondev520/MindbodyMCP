@@ -106,6 +106,7 @@ import {
   getStaffTool,
   getActivationCodeTool,
 } from './tools/siteManagement.js';
+import { getStaffSessionTypesTool, STAFF_SESSION_TYPE_KINDS, type StaffSessionTypeKind } from './tools/staffSessionTypes.js';
 import { getSignedInStaffTool } from './tools/staffIdentity.js';
 import {
   getStaffAppointmentsTool,
@@ -268,6 +269,23 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
             locationId: { type: 'number', description: 'Location ID (single id, not a list)' },
             startDateTime: { type: 'string', description: 'Start date/time in ISO format; required for sessionTypeId/locationId to narrow' },
           },
+        },
+      },
+      {
+        name: 'getStaffSessionTypes',
+        description:
+          "Get the session types one staff member is set up for, with that person's own timeLength, prepTime and finishTime in minutes. " +
+          'Use this, not the getSessionTypes defaultDuration, for how long a service takes with a given person. ' +
+          'Needs a signed-in Mindbody user with the ManageStaffPayRates permission. Pay rates are never returned',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            staffId: { type: 'number', description: 'Staff ID (a single staff member, from getStaff)' },
+            type: { type: 'string', enum: [...STAFF_SESSION_TYPE_KINDS], description: 'Return only this type, e.g. Appointment' },
+            programIds: { type: 'array', items: { type: 'number' }, description: 'Program IDs' },
+            onlineOnly: { type: 'boolean', description: 'Only session types that can be booked online (default false)' },
+          },
+          required: ['staffId'],
         },
       },
       {
@@ -1656,6 +1674,15 @@ const siteToolHandlers: Record<string, ToolHandler> = {
       args.startDateTime as string | undefined
     );
     return jsonResult(staffResult);
+  },
+  getStaffSessionTypes: async (args) => {
+    const staffSessionTypesResult = await getStaffSessionTypesTool(
+      args.staffId as number,
+      args.type as StaffSessionTypeKind | undefined,
+      args.programIds as number[] | undefined,
+      args.onlineOnly as boolean | undefined
+    );
+    return jsonResult(staffSessionTypesResult);
   },
   getSignedInStaff: async () => {
     const identityResult = await getSignedInStaffTool();
