@@ -212,11 +212,37 @@ describe("getClientsTool (C-14)", () => {
     });
   });
 
-  it("omits absent or null notes and alerts, and maps absent or null relationships to an empty list", async () => {
+  it("keeps the surrounding whitespace of notes that hold text", async () => {
+    const result = await getClientsTool(undefined, undefined, undefined, undefined, makeClient({
+      Clients: [{ Id: "c-1", FirstName: "Grace", LastName: "Hopper", Notes: " Prefers mornings\n" }],
+    }));
+
+    expect(result.clients[0].notes).toBe(" Prefers mornings\n");
+  });
+
+  it("D-17: returns the relationships of a client looked up alone, though the related clients were not requested", async () => {
+    const fixtureClient = { Id: "c-1", FirstName: "Grace", LastName: "Hopper", ...staffDetailsFixture };
+    const client = new RoutedClient({
+      "/client/clients": {
+        PaginationResponse: { RequestedLimit: 200, RequestedOffset: 0, PageSize: 1, TotalResults: 1 },
+        Clients: [fixtureClient],
+      },
+      "/client/clientcompleteinfo": { Client: fixtureClient },
+    });
+    const listed = await getClientsTool(undefined, ["c-1"], undefined, undefined, client);
+    const wallet = await getClientCompleteInfoTool("c-1", {}, client, emptyCache());
+
+    expect(client.gets.map((g) => g.params?.ClientIds ?? g.params?.ClientId)).toEqual([["c-1"], "c-1"]);
+    expect(listed.clients[0].clientRelationships).toEqual(mappedStaffDetails.clientRelationships);
+    expect(wallet.client?.clientRelationships).toEqual(mappedStaffDetails.clientRelationships);
+  });
+
+  it("omits absent, null, empty or whitespace-only notes and alerts, and maps absent or null relationships to an empty list", async () => {
     const result = await getClientsTool(undefined, undefined, undefined, undefined, makeClient({
       Clients: [
         { Id: "c-1", FirstName: "Grace", LastName: "Hopper" },
         { Id: "c-2", FirstName: "Alan", LastName: "Turing", Notes: null, YellowAlert: null, RedAlert: null, ClientRelationships: null },
+        { Id: "c-3", FirstName: "Ada", LastName: "Lovelace", Notes: " ", YellowAlert: "", RedAlert: "\r\n\t", ClientRelationships: [] },
       ],
     }));
 

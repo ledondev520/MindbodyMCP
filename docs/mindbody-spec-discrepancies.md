@@ -513,6 +513,14 @@ Each entry: endpoint, what the spec says (JSON pointer), what the sandbox does, 
 - **Not verified:** the sandbox, which was refusing tokens that day, and a site behind UTC.
 - **Write-up:** "ClientService.ExpirationDate is documented as expressed as UTC, but the API returns the offset-free date that was set, at midnight, on a UTC+8 site. Please correct the description."
 
+### D-17. `ClientRelationships` is returned for a client requested alone
+
+- **Spec:** `Client.ClientRelationships` and `ClientWithSuspensionInfo.ClientRelationships`: "This parameter does not include all of the relationships assigned to the client, only the ones passed in the request."
+- **Production (2026-12-31, staff token, read-only, identifiers withheld):** for two linked pairs, `GET /client/clients` (200) returned the relationship with both `ClientIds`, with either one alone, with one plus an unrelated client, and with no `ClientIds` (a `LastModifiedDate` read whose result did not hold the related client). `GET /client/clientcompleteinfo` (200) returned it too. For a third client whom the studio reports as having three relationships, both endpoints returned all three when that client was requested alone.
+- **Impact:** Following the spec, a caller would treat one client's list as incomplete, and would have to guess the relatives and request them together.
+- **Not verified:** the sandbox, and whether any relationship is ever left out.
+- **Write-up:** "ClientRelationships is documented as holding only the relationships passed in the request, but GET /client/clients and GET /client/clientcompleteinfo return the relationships of a client requested alone. Please correct the description."
+
 ### F-2. Missing staff usertoken degrades client reads to a silent empty 200
 
 **Found:** 2026-10-26, while probing `GET /client/clientcompleteinfo` (the

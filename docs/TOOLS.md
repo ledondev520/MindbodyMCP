@@ -99,10 +99,9 @@ Search and retrieve client information.
 
 **Returns:** `{ clients, totalClients }`. Each client has contact info, emergency contact, liability, status and membership icon, plus `notes`, `yellowAlert`, `redAlert` and `clientRelationships`.
 
-- `notes`, `yellowAlert` and `redAlert` are staff text, absent when Mindbody sends none. Do not show them to clients: the spec says so for `Notes`.
+- `notes`, `yellowAlert` and `redAlert` are staff text, absent when Mindbody sends none or only whitespace. Do not show them to clients: the spec says so for `Notes`.
 - `clientRelationships` rows are `{ relatedClientId, relatedUniqueId, relationshipName, relationship: { id, relationshipName1, relationshipName2 } }`; any field Mindbody leaves out, including the whole `relationship` object, is absent. In Mindbody's wording, for client Jim related to John, "Jim is a RelationshipName1 of John. John is a RelationshipName2 of Jim."
-- **To read relationships, pass two or more related clients in one `clientIds` call**, for example after a `searchText` lookup finds family members with the same phone number. The spec says Mindbody returns only the relationships "passed in the request", not all of a client's, so `[]` does not mean the client has none.
-- Batches are separate requests. With more than 20 `clientIds`, a relationship between clients in different batches is not returned, even if their IDs are next to each other in the list. Make a separate call of at most 20 IDs for the family.
+- Relationships are returned even for a client requested alone; related clients need not be requested together, although the spec says otherwise ([D-17](mindbody-spec-discrepancies.md#d-17-clientrelationships-is-returned-for-a-client-requested-alone)). Whether Mindbody ever leaves one out has not been verified.
 
 ### `addClient`
 Register a new client.
@@ -267,7 +266,7 @@ By default only services **expiring on or after today** are returned (observed A
 - `showActiveOnly` (optional): `true` keeps only services that can pay now (`current: true`)
 - `startDate` (optional): include services expiring on or after this ISO date
 
-**Returns:** `{ client: { id, firstName, lastName, accountBalance, notes, yellowAlert, redAlert, clientRelationships }, services, contracts, memberships, arrivals }`. The last four `client` fields are as in [`getClients`](#getclients), including the rule not to show notes and alerts to clients. This call names only one client, so `clientRelationships` may be `[]` even for a client who has some; read them with `getClients`. `arrivals[].locations` carries `{ id, name }`, where `name` is `undefined` if the location catalogue does not hold the id. See [`docs/API.md`](API.md#getclientcompleteinfo) for the fields, the parameters the tool does not send and the probe evidence behind each choice.
+**Returns:** `{ client: { id, firstName, lastName, accountBalance, notes, yellowAlert, redAlert, clientRelationships }, services, contracts, memberships, arrivals }`. The last four `client` fields are as in [`getClients`](#getclients), including the rule not to show notes and alerts to clients. `arrivals[].locations` carries `{ id, name }`, where `name` is `undefined` if the location catalogue does not hold the id. See [`docs/API.md`](API.md#getclientcompleteinfo) for the fields, the parameters the tool does not send and the probe evidence behind each choice.
 
 ## 💰 Sales & Commerce
 

@@ -29,11 +29,15 @@ function toRelationship(row: ClientRelationship): ClientStaffDetails['clientRela
   };
 }
 
+function textUnlessBlank(text?: string | null): string | undefined {
+  return text?.trim() ? text : undefined;
+}
+
 export function toClientStaffDetails(record: ClientWithSuspensionInfo): ClientStaffDetails {
   return {
-    notes: record.Notes ?? undefined,
-    yellowAlert: record.YellowAlert ?? undefined,
-    redAlert: record.RedAlert ?? undefined,
+    notes: textUnlessBlank(record.Notes),
+    yellowAlert: textUnlessBlank(record.YellowAlert),
+    redAlert: textUnlessBlank(record.RedAlert),
     clientRelationships: (record.ClientRelationships ?? []).map(toRelationship),
   };
 }

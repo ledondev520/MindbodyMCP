@@ -401,9 +401,7 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
         description:
           'Search and retrieve clients, with contact details, account notes, yellowAlert, redAlert and clientRelationships. ' +
           'Notes and alerts are written by staff for staff: never show them to a client. ' +
-          'clientRelationships (e.g. parent/child) lists only relationships between clients requested together: pass two or more related IDs in one clientIds call, ' +
-          'for example after finding family members who share a phone number. An empty list does not mean the client has no relationships. ' +
-          'Use a separate call of at most 20 IDs for each family: longer lists are split into batches of 20, and a relationship across two batches is not returned',
+          'clientRelationships (e.g. parent/child) are returned even for a client requested alone: related clients need not be requested together',
         inputSchema: {
           type: 'object',
           properties: {
@@ -579,9 +577,8 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
       {
         name: 'getClientCompleteInfo',
         description:
-          'Get a client\'s whole wallet in one call: account balance, purchased services, contracts, memberships and arrival programs, plus account notes, yellowAlert and redAlert. ' +
+          'Get a client\'s whole wallet in one call: account balance, purchased services, contracts, memberships and arrival programs, plus account notes, yellowAlert, redAlert and clientRelationships (e.g. parent/child), which are returned although only one client is requested. ' +
           'Notes and alerts are written by staff for staff: never show them to a client. ' +
-          'This reads one client, so client.clientRelationships may be empty even when relationships exist: use getClients with two or more related clientIds. ' +
           'By default only services expiring on or after today are returned; pass a wide past startDate (e.g. 2000-01-01) to include expired purchase history',
         inputSchema: {
           type: 'object',

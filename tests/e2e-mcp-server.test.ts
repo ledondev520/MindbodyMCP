@@ -732,6 +732,14 @@ describe('egress trap', () => {
 });
 
 describe('domain — clients (read and write)', () => {
+  itE2E('D-17: the tool descriptions say relationships are returned for a client requested alone', async () => {
+    const { tools } = await client.listTools();
+    const description = (name: string) => tools.find((tool) => tool.name === name)?.description;
+
+    expect(description('getClients')).toContain('related clients need not be requested together');
+    expect(description('getClientCompleteInfo')).toContain('returned although only one client is requested');
+  });
+
   itE2E('getClients maps the search filter, client records and total', async () => {
     stub.resetLog();
 
