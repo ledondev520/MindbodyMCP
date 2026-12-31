@@ -172,7 +172,7 @@ describe("resolveCheckoutService", () => {
 
 describe("getPricingMap and setStylistTier", () => {
   it("creates the file on first write and records the change in the audit log", async () => {
-    const out = await setStylistTierTool(111, "senior", stubClient());
+    const out = await setStylistTierTool(111, "senior", undefined, stubClient());
     expect(out).toMatchObject({ status: "updated", old: null, new: "senior", name: "Ana" });
     const audit = await readFile(join(dir, `pricing.${SITE}.audit.jsonl`), "utf8");
     expect(audit).toContain('"key":"111"');
@@ -180,15 +180,15 @@ describe("getPricingMap and setStylistTier", () => {
   });
 
   it("keeps the previous file as .bak on the second write", async () => {
-    await setStylistTierTool(111, "senior", stubClient());
-    await setStylistTierTool(111, "director", stubClient());
+    await setStylistTierTool(111, "senior", undefined, stubClient());
+    await setStylistTierTool(111, "director", undefined, stubClient());
     const files = await readdir(dir);
     expect(files).toContain(`${pricingMapFileName(SITE)}.bak`);
   });
 
   it("B149: reports the change as saved, with a warning, when the audit log cannot be written", async () => {
     await mkdir(join(dir, `pricing.${SITE}.audit.jsonl`));
-    const tier = await setStylistTierTool(111, "senior", stubClient());
+    const tier = await setStylistTierTool(111, "senior", undefined, stubClient());
     expect(tier).toMatchObject({ status: "updated", new: "senior", auditWarning: expect.stringContaining("is saved") });
     const service = await setSessionTypeServiceTool(277, "senior", 14528, undefined, stubClient());
     expect(service).toMatchObject({ status: "updated", new: 14528, auditWarning: expect.stringContaining("is saved") });
@@ -197,16 +197,16 @@ describe("getPricingMap and setStylistTier", () => {
   });
 
   it("adds no audit warning when the audit log was written", async () => {
-    expect(await setStylistTierTool(111, "senior", stubClient())).not.toHaveProperty("auditWarning");
+    expect(await setStylistTierTool(111, "senior", undefined, stubClient())).not.toHaveProperty("auditWarning");
   });
 
   it("refuses a staff ID that is not on the live staff list", async () => {
-    await expect(setStylistTierTool(999, "senior", stubClient())).rejects.toThrow(/not on the live staff list/);
+    await expect(setStylistTierTool(999, "senior", undefined, stubClient())).rejects.toThrow(/not on the live staff list/);
   });
 
   it("clears a title when tier is null", async () => {
-    await setStylistTierTool(111, "senior", stubClient());
-    const cleared = await setStylistTierTool(111, null, stubClient());
+    await setStylistTierTool(111, "senior", undefined, stubClient());
+    const cleared = await setStylistTierTool(111, null, undefined, stubClient());
     expect(cleared.old).toBe("senior");
     const map = await getPricingMapTool(stubClient());
     expect(map.status === "ok" && map.staff).toEqual([]);
@@ -215,7 +215,7 @@ describe("getPricingMap and setStylistTier", () => {
   it("flags a mapped staff ID that has left the live list rather than dropping it", async () => {
     await writeMap({ siteId: SITE, staff: { "555": "stylist" }, sessionTypeServices: {} });
     const map = await getPricingMapTool(stubClient());
-    expect(map.status === "ok" && map.staff).toEqual([{ staffId: 555, name: null, tier: "stylist", inLiveStaff: false }]);
+    expect(map.status === "ok" && map.staff).toEqual([{ staffId: 555, name: null, tier: "stylist", chargesAs: "stylist", inLiveStaff: false }]);
   });
 
   it("refuses a write when the file changed since it was read", async () => {
@@ -226,11 +226,66 @@ describe("getPricingMap and setStylistTier", () => {
   });
 });
 
+describe("seniority separate from charging level", () => {
+  const seniorPrice = { "277": { senior: 14528 } };
+
+  it("prices a director who charges as senior at the senior service", async () => {
+    await writeMap({ siteId: SITE, staff: { "111": { tier: "director", chargesAs: "senior" } }, sessionTypeServices: seniorPrice });
+    const result = await resolveCheckoutServiceTool(111, 277, undefined, stubClient());
+    expect(result).toMatchObject({ status: "resolved", tier: "director", chargesAs: "senior", serviceId: 14528, price: 1800 });
+  });
+
+  it("does not price a master from another level when no master service is mapped", async () => {
+    await writeMap({ siteId: SITE, staff: { "111": "master" }, sessionTypeServices: seniorPrice });
+    const result = await resolveCheckoutServiceTool(111, 277, undefined, stubClient());
+    expect(result).toMatchObject({ status: "no_service_mapping", tier: "master", chargesAs: "master" });
+  });
+
+  it("stores both levels and shows both in the map", async () => {
+    const out = await setStylistTierTool(111, "director", "senior", stubClient());
+    expect(out).toMatchObject({ old: null, new: "director", oldChargesAs: null, newChargesAs: "senior" });
+    const map = await getPricingMapTool(stubClient());
+    expect(map.status === "ok" && map.staff).toEqual([{ staffId: 111, name: "Ana", tier: "director", chargesAs: "senior", inLiveStaff: true }]);
+  });
+
+  it("keeps a separate charging level when only the seniority changes", async () => {
+    await setStylistTierTool(111, "director", "senior", stubClient());
+    const out = await setStylistTierTool(111, "master", undefined, stubClient());
+    expect(out).toMatchObject({ new: "master", oldChargesAs: "senior", newChargesAs: "senior" });
+  });
+
+  it("moves the charging level with the seniority when they were the same", async () => {
+    await setStylistTierTool(111, "senior", undefined, stubClient());
+    const out = await setStylistTierTool(111, "director", undefined, stubClient());
+    expect(out).toMatchObject({ new: "director", newChargesAs: "director" });
+  });
+
+  it("charges at the seniority again when chargesAs is null", async () => {
+    await setStylistTierTool(111, "director", "senior", stubClient());
+    await setStylistTierTool(111, "director", null, stubClient());
+    const state = await loadPricingMap();
+    expect(state.status === "ok" && state.map.staff).toEqual({ "111": "director" });
+  });
+
+  it("refuses an unknown charging level, or one without a seniority", async () => {
+    await expect(setStylistTierTool(111, "director", "davy" as never, stubClient())).rejects.toThrow(/chargesAs must be one of/);
+    await expect(setStylistTierTool(111, null, "senior", stubClient())).rejects.toThrow(/chargesAs needs a tier/);
+  });
+
+  it("rejects a file entry with a missing, unknown or misspelled level", () => {
+    for (const entry of [{ tier: "director" }, { tier: "director", chargesAs: "davy" }, { tier: "director", chargesAs: "senior", chargeAs: "x" }]) {
+      expect(() => validatePricingMap({ siteId: SITE, staff: { "111": entry }, sessionTypeServices: {} }, SITE)).toThrow(PricingMapError);
+    }
+  });
+});
+
 describe("session type service mapping", () => {
   it("suggests a title from the service name without using it to resolve", () => {
     expect(suggestTier("Colour & Finish - S. Stylist")).toBe("senior");
     expect(suggestTier("Colour & Finish - Emerging Stylist")).toBe("emerging");
     expect(suggestTier("Ladies Cut & Finish - Stylist")).toBe("stylist");
+    expect(suggestTier("Balayage & Finish - Snr. Stylist")).toBe("senior");
+    expect(suggestTier("Ladies Cut & Finish - Master Stylist")).toBe("master");
     expect(suggestTier("Ladies Cut and Finish - Davy")).toBeNull();
   });
 
@@ -249,7 +304,7 @@ describe("session type service mapping", () => {
   });
 
   it("stores the mapping and then resolves checkout through it", async () => {
-    await setStylistTierTool(222, "creative", stubClient());
+    await setStylistTierTool(222, "creative", undefined, stubClient());
     await setSessionTypeServiceTool(277, "creative", 14527, undefined, stubClient());
     const result = await resolveCheckoutServiceTool(222, 277, undefined, stubClient());
     expect(result).toMatchObject({ status: "resolved", serviceId: 14527, price: 1450 });

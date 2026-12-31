@@ -5,12 +5,27 @@ import { configuredSiteId, SITE_ID_ENV } from './siteTime.js';
 
 export const PRICING_MAP_DIR_ENV = 'MINDBODY_PRICING_MAP_DIR';
 
-export const STYLIST_TIERS = ['emerging', 'stylist', 'senior', 'creative', 'director'] as const;
+export const STYLIST_TIERS = ['emerging', 'stylist', 'senior', 'creative', 'director', 'master'] as const;
 export type StylistTier = (typeof STYLIST_TIERS)[number];
+
+export interface StaffTitle {
+  tier: StylistTier;
+  chargesAs: StylistTier;
+}
+
+export type StaffEntry = StylistTier | StaffTitle;
+
+export function staffTitle(entry: StaffEntry): StaffTitle {
+  return typeof entry === 'string' ? { tier: entry, chargesAs: entry } : entry;
+}
+
+export function staffEntry({ tier, chargesAs }: StaffTitle): StaffEntry {
+  return tier === chargesAs ? tier : { tier, chargesAs };
+}
 
 export interface PricingMap {
   siteId: string;
-  staff: Record<string, StylistTier>;
+  staff: Record<string, StaffEntry>;
   sessionTypeServices: Record<string, Partial<Record<StylistTier, number>>>;
 }
 
@@ -72,13 +87,26 @@ function asPricingRecord(raw: unknown): Record<string, unknown> {
   return raw as Record<string, unknown>;
 }
 
-function validateStaffTiers(staff: unknown): Record<string, StylistTier> {
-  const out: Record<string, StylistTier> = {};
-  for (const [id, tier] of Object.entries((staff ?? {}) as Record<string, unknown>)) {
+function validateStaffTiers(staff: unknown): Record<string, StaffEntry> {
+  const out: Record<string, StaffEntry> = {};
+  for (const [id, entry] of Object.entries((staff ?? {}) as Record<string, unknown>)) {
     if (!/^\d+$/.test(id)) throw new PricingMapError(`staff key "${id}" is not a numeric staff ID`);
-    out[id] = assertTier(tier, `staff ${id}`);
+    out[id] = validateStaffEntry(entry, `staff ${id}`);
   }
   return out;
+}
+
+function validateStaffEntry(entry: unknown, where: string): StaffEntry {
+  if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return assertTier(entry, where);
+  const { tier, chargesAs, ...unknownFields } = entry as Record<string, unknown>;
+  const [unknownField] = Object.keys(unknownFields);
+  if (unknownField !== undefined) {
+    throw new PricingMapError(`${where}: unknown field "${unknownField}"; use tier and chargesAs`);
+  }
+  return staffEntry({
+    tier: assertTier(tier, `${where} tier`),
+    chargesAs: assertTier(chargesAs, `${where} chargesAs`),
+  });
 }
 
 function validateSessionTypeServices(sessionTypeServices: unknown): PricingMap['sessionTypeServices'] {

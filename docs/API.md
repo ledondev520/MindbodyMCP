@@ -1307,17 +1307,17 @@ for this site` (the source credentials are not a staff user of the site in the
 
 Mindbody prices the same session differently by stylist title (for example "Highlights & Finish" for an Emerging stylist vs a Director). The catalogue does not say which service a session type books, so the server keeps a local map instead of guessing from names.
 
-- **File.** `<MINDBODY_PRICING_MAP_DIR>/pricing.<siteId>.json`, keyed by the configured `MINDBODY_SITE_ID`. Holds `staff` (staff ID to title) and `sessionTypeServices` (session type ID, then title, to single-visit service ID). It is read on every call, so an edit takes effect immediately. A sibling `.bak` keeps the previous version and `pricing.<siteId>.audit.jsonl` logs each change. Keep the directory outside the repository: the file holds staff IDs and pay-relevant titles.
-- **Titles.** `emerging`, `stylist`, `senior`, `creative`, `director`. "Davy" is a stylist's personal price list in the catalogue, not a title.
+- **File.** `<MINDBODY_PRICING_MAP_DIR>/pricing.<siteId>.json`, keyed by the configured `MINDBODY_SITE_ID`. Holds `staff` (staff ID to title, or to `{ "tier": "director", "chargesAs": "senior" }` when someone charges at a different level from their seniority) and `sessionTypeServices` (session type ID, then title, to single-visit service ID). It is read on every call, so an edit takes effect immediately. A sibling `.bak` keeps the previous version and `pricing.<siteId>.audit.jsonl` logs each change. Keep the directory outside the repository: the file holds staff IDs and pay-relevant titles.
+- **Titles.** `emerging`, `stylist`, `senior`, `creative`, `director`, `master`. A `master` has no price until a service is mapped for `master`, unless `chargesAs` names another level. A server released before `chargesAs` and `master` reports a map that uses either as `map_invalid`, so update the server before the file. "Davy" is a stylist's personal price list in the catalogue, not a title.
 - **Writes.** `setStylistTier` and `setSessionTypeService` are ungated until RBAC exists. Staff IDs must be on the live staff list; services must be offered for the session type and be single-visit. Writes in one process are queued; a write whose file changed since it was read (another process, or a hand edit) fails as a conflict and is not saved, so re-read and retry. If the map is saved but the audit log cannot be written, the call succeeds and the result carries `auditWarning`; that change has no audit entry, and repeating the call does not restore it.
 - **Checkout.** `resolveCheckoutService(staffId, sessionTypeId)` returns `resolved` with the `serviceId` to pass as the cart item's `metadata.id`, and the live price. Any other status is a reason to stop and ask, never to fall back to a default title.
 
 | `status` | Meaning |
 |----------|---------|
-| `resolved` | Title and service found, and the service is still offered in the live catalogue as a single visit |
+| `resolved` | Charging level and service found, and the service is still offered in the live catalogue as a single visit |
 | `map_absent` | `MINDBODY_PRICING_MAP_DIR` unset, or no file for this site yet |
 | `map_invalid` | File fails validation (bad title, wrong site ID, non-numeric key) |
 | `no_tier` | The staff member has no title in the map |
-| `no_service_mapping` | The title has no service for this session type |
+| `no_service_mapping` | The charging level has no service for this session type |
 | `service_not_in_catalogue` | The mapped service is no longer offered for the session type |
 | `service_not_single_visit` | The mapped service is a multi-visit pack in the live catalogue, after a hand edit of the map or a change to the service. The result carries its `count` |

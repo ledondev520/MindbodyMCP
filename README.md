@@ -169,7 +169,7 @@ The server provides the tools below, grouped by category:
 - `getServices` - View available services. `priority` is the string "High"/"Medium"/"Low" and `taxIncludedAmount` is a money amount, because that is what the API defines
 - `resolveCheckoutService` - At checkout, the single-visit service for a stylist's title and a session type, checked against the live catalogue. Needs the local pricing map (see below); any status other than `resolved` means stop and ask
 - `getPricingMap` - The local staff title and session-type map, with live staff names. Flags mapped staff no longer on the staff list
-- `setStylistTier` - Set or clear one staff member's title. Ungated until RBAC lands
+- `setStylistTier` - Set or clear one staff member's title, and the level they charge at when it differs. Ungated until RBAC lands
 - `getSessionTypePricingOptions` - Single-visit services for a session type, with a suggested title from each service name
 - `setSessionTypeService` - Set or clear the service a title books for a session type. The service must be offered for that session type
 - `getPackages` - List class packages. A package has no price of its own: `classCount` and `price` are summed from the services it contains

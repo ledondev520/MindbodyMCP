@@ -9,9 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - On a remote read-only server, `MCP_BOOKING_EDITORS` names the people who may book, change and cancel appointments. Each change is previewed, confirmed with a one-use code and written to `MCP_BOOKING_LOG_FILE`. No email is sent and no payment is taken. Every other write stays blocked.
+- The pricing map accepts a `master` title, and `setStylistTier` takes `chargesAs` for someone who charges at a different level from their seniority. `resolveCheckoutService` and `getPricingMap` return both. Update the server before using either in a map file: earlier versions reject the whole file.
 
 ### Changed
 - On a remote server, the message for a caller with no Mindbody sign-in now gives the full sign-in link instead of the path `/oauth/start`, so a chat app can show it as a link.
+
+### Fixed
+- `getSessionTypePricingOptions` suggested `stylist` instead of `senior` for a service named "Snr. Stylist".
 
 ## [3.1.0] - 2026-12-31
 

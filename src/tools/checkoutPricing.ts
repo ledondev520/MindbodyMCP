@@ -4,6 +4,7 @@ import {
   loadPricingMap,
   PricingMapError,
   savePricingMap,
+  staffTitle,
   STYLIST_TIERS,
   type PricingMap,
   type PricingMapState,
@@ -19,10 +20,11 @@ function singleVisit(services: ServiceRow[]): ServiceRow[] {
 }
 
 export function suggestTier(name: string): StylistTier | null {
-  if (/\bS\.?\s*Stylist\b|\bSenior\b/i.test(name)) return 'senior';
+  if (/\bS\.?\s*Stylist\b|\bSenior\b|\bSnr\b/i.test(name)) return 'senior';
   if (/\bEmerging\b/i.test(name)) return 'emerging';
   if (/\bCreative\b/i.test(name)) return 'creative';
   if (/\bDirector\b/i.test(name)) return 'director';
+  if (/\bMaster\b/i.test(name)) return 'master';
   if (/\bStylist\b/i.test(name)) return 'stylist';
   return null;
 }
@@ -155,18 +157,19 @@ export async function resolveCheckoutServiceTool(
   if (state.status !== 'ok') {
     return { status: state.status === 'absent' ? 'map_absent' : 'map_invalid', reason: state.reason };
   }
-  const tier = state.map.staff[String(staffId)];
-  if (!tier) return { status: 'no_tier', staffId, reason: 'staff has no title in the pricing map' };
+  const entry = state.map.staff[String(staffId)];
+  if (!entry) return { status: 'no_tier', staffId, reason: 'staff has no title in the pricing map' };
 
-  const serviceId = state.map.sessionTypeServices[String(sessionTypeId)]?.[tier];
+  const { tier, chargesAs } = staffTitle(entry);
+  const serviceId = state.map.sessionTypeServices[String(sessionTypeId)]?.[chargesAs];
   if (serviceId === undefined) {
-    return { status: 'no_service_mapping', staffId, sessionTypeId, tier, reason: 'no service mapped for this title and session type' };
+    return { status: 'no_service_mapping', staffId, sessionTypeId, tier, chargesAs, reason: 'no service mapped for this charging level and session type' };
   }
 
   const { services } = await getServicesTool(undefined, [sessionTypeId], locationId, undefined, false, client);
   const live = services.find((s) => s.id === serviceId);
   if (!live) {
-    return { status: 'service_not_in_catalogue', staffId, sessionTypeId, tier, serviceId, reason: 'mapped service is no longer offered for this session type' };
+    return { status: 'service_not_in_catalogue', staffId, sessionTypeId, tier, chargesAs, serviceId, reason: 'mapped service is no longer offered for this session type' };
   }
   if (!singleVisit([live]).length) {
     return {
@@ -174,6 +177,7 @@ export async function resolveCheckoutServiceTool(
       staffId,
       sessionTypeId,
       tier,
+      chargesAs,
       serviceId,
       count: live.count,
       reason: `mapped service is a pack (count ${live.count}); map a single-visit option instead`,
@@ -184,6 +188,7 @@ export async function resolveCheckoutServiceTool(
     staffId,
     sessionTypeId,
     tier,
+    chargesAs,
     serviceId,
     serviceName: live.name,
     price: live.price,

@@ -747,12 +747,13 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
       },
       {
         name: 'setStylistTier',
-        description: `Set or clear one staff member's title in the local pricing map. Titles: ${STYLIST_TIERS.join(', ')}. Pass tier null to clear. The staff ID must be on the live staff list.`,
+        description: `Set or clear one staff member's title in the local pricing map. Titles: ${STYLIST_TIERS.join(', ')}. Use chargesAs when they charge at a different level from their seniority. Pass tier null to clear. The staff ID must be on the live staff list.`,
         inputSchema: {
           type: 'object',
           properties: {
             staffId: { type: 'number', description: 'Staff ID' },
-            tier: { type: ['string', 'null'], enum: [...STYLIST_TIERS, null], description: 'Title, or null to clear' },
+            tier: { type: ['string', 'null'], enum: [...STYLIST_TIERS, null], description: 'Seniority title, or null to clear' },
+            chargesAs: { type: ['string', 'null'], enum: [...STYLIST_TIERS, null], description: 'Level whose prices they charge, when it differs from tier. Omit to keep a separate level already stored; null to charge at tier.' },
           },
           required: ['staffId', 'tier'],
         },
@@ -771,12 +772,12 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
       },
       {
         name: 'setSessionTypeService',
-        description: 'Set or clear the single-visit service a title books for a session type. The service must be offered for that session type in the live catalogue. Pass serviceId null to clear.',
+        description: 'Set or clear the single-visit service a charging level books for a session type. The service must be offered for that session type in the live catalogue. Pass serviceId null to clear.',
         inputSchema: {
           type: 'object',
           properties: {
             sessionTypeId: { type: 'number', description: 'Session type ID' },
-            tier: { type: 'string', enum: [...STYLIST_TIERS], description: 'Title' },
+            tier: { type: 'string', enum: [...STYLIST_TIERS], description: 'Charging level' },
             serviceId: { type: ['number', 'null'], description: 'Service ID, or null to clear' },
             locationId: { type: 'number', description: 'Location ID (optional)' },
           },
@@ -1591,7 +1592,8 @@ const salesToolHandlers: Record<string, ToolHandler> = {
   setStylistTier: async (args) => {
     const updatedTier = await setStylistTierTool(
       args.staffId as number,
-      args.tier as StylistTier | null
+      args.tier as StylistTier | null,
+      args.chargesAs as StylistTier | null | undefined
     );
     return jsonResult(updatedTier);
   },
