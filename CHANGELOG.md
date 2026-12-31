@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- On a remote read-only server, `MCP_BOOKING_EDITORS` names the people who may book, change and cancel appointments. Each change is previewed, confirmed with a one-use code and written to `MCP_BOOKING_LOG_FILE`. No email is sent and no payment is taken. Every other write stays blocked.
+
 ### Changed
 - On a remote server, the message for a caller with no Mindbody sign-in now gives the full sign-in link instead of the path `/oauth/start`, so a chat app can show it as a link.
 

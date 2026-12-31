@@ -29,6 +29,8 @@ import {
   isReadOnlyMode,
   resolveReadOnlyMode,
 } from './readOnly.js';
+import { createBookingAccess, NO_BOOKING_ACCESS, type BookingAccess } from './booking/access.js';
+import { resolveBookingSettings } from './booking/settings.js';
 import { installReadOnlyGuards } from './api/readOnlyTransport.js';
 import { assertCallerCredential } from './api/auth.js';
 import {
@@ -222,6 +224,21 @@ try {
 configureReadOnlyMode(readOnlyDecision);
 installReadOnlyGuards();
 console.error(describeReadOnlyMode(readOnlyDecision));
+
+function resolveBookingAccessOrExit(readOnly: boolean): BookingAccess {
+  try {
+    const settings = resolveBookingSettings(process.env, authSetup, readOnly);
+    if (!settings) return NO_BOOKING_ACCESS;
+    const access = createBookingAccess(settings);
+    console.error(`Booking changes: ON for ${settings.editors.size} approved caller(s), previewed and confirmed`);
+    return access;
+  } catch (error) {
+    console.error(errorMessage(error));
+    process.exit(1);
+  }
+}
+
+const bookingAccess = resolveBookingAccessOrExit(readOnlyDecision.readOnly);
 
 type JsonSchemaType = 'object' | 'array' | 'string' | 'number' | 'integer' | 'boolean' | 'null';
 
@@ -1318,7 +1335,7 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
           required: ['clientId', 'visitIds'],
         },
       },
-    ], isReadOnlyMode())],
+    ], isReadOnlyMode()), ...bookingAccess.tools()],
   };
 };
 
@@ -1908,6 +1925,8 @@ export const callToolHandler = async (request: CallToolRequest): Promise<CallToo
     const signInHandler = ownEntry(signInHandlers, name);
     if (signInHandler) return await signInHandler(args);
     assertCallerCredential();
+    const bookingHandler = bookingAccess.handlerFor(name);
+    if (bookingHandler) return jsonResult(await bookingHandler(args ?? {}));
     assertToolAllowed(name);
     const handler = ownEntry(toolHandlers, name);
     if (!handler) return unknownToolResult(name);

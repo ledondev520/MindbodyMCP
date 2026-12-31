@@ -1,3 +1,5 @@
+import { isPermittedBookingWrite } from './booking/writePermit.js';
+
 export const READ_ONLY_ENV = 'MCP_READ_ONLY';
 export const READ_ONLY_FLAGS: ReadonlySet<string> = new Set(['--read-only', '--no-writes']);
 export const ALLOW_WRITES_FLAG = '--allow-writes';
@@ -163,10 +165,12 @@ export function isAllowedInReadOnly(method: string | undefined, url: string | un
 export function assertMethodAllowed(
   method: string | undefined,
   url: string | undefined,
-  readOnly: boolean = isReadOnlyMode()
+  readOnly: boolean = isReadOnlyMode(),
+  data?: unknown
 ): void {
   if (!readOnly || isAllowedInReadOnly(method, url)) return;
   const verb = (method ?? 'GET').toUpperCase();
+  if (isPermittedBookingWrite(verb, normalizedRequestPath(url), data)) return;
   throw new ReadOnlyModeError(
     `${READ_ONLY_ENV} is active: refusing ${verb} ${url ?? ''}. Read-only mode allows only GET, HEAD and OPTIONS to Mindbody, plus the auth POSTs /usertoken/issue, /usertoken/renew and /connect/token`
   );

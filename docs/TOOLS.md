@@ -570,6 +570,17 @@ A range longer than two weeks with no `clientId`, `staffIds` or `appointmentIds`
 Each row's `clientServiceId` is the purchased service that pays for the appointment. It matches a service `id` in
 `getClientCompleteInfo` (pass a past `startDate` to include used-up services), which gives the purchase date and session count, and is absent when nothing has paid yet. To value a visit paid from a package, read the price with `getClientPurchases` on that purchase date and divide by the count, unless the line has a `contractId`.
 
+### Booking changes on a remote read-only server
+When `MCP_BOOKING_EDITORS` names the caller (see [Configuration](CONFIGURATION.md#booking-changes-for-named-people)), `addAppointment`, `updateAppointment` and `cancelAppointments` are listed for that person in a narrower form. Other callers do not see them and are refused.
+
+**Two calls.** Without `confirmationCode`, the tool reads the client, service, staff member, location and the client's other appointments that day, sends Mindbody a dry run (`Test: true`), and returns `{ success, saved: false, preview, confirmationCode, message }`. With the same details and that code, it reads everything again and makes the change. A code works once, for five minutes, for the same caller and the same details. If the appointments shown have changed since, the change is refused. The code proves a preview was made, not that a person agreed: keep the chat app's own approval prompt on.
+
+**Accepted.** `addAppointment`: `clientId`, `staffId`, `locationId`, `sessionTypeId`, `startDateTime`, `notes`. `updateAppointment`: `clientId`, `appointmentId`, `staffId`, `sessionTypeId`, `startDateTime`, `endDateTime`, `notes`, and `execute` with `confirm` or `unconfirm`. `cancelAppointments`: `clientId`, `appointmentIds`, always as a normal cancellation even inside a late-cancel window. Any other argument is refused, `sendEmail`, `applyPayment`, `lateCancel` and `test` included. Emails and payments are always sent as `false`; Mindbody would otherwise apply a payment to a new appointment by default.
+
+**Double booking.** The same service at the same start is refused for a client. A different appointment covering the new start gives a `warning` in the preview. All the guards of the full tools below still run.
+
+**Result of a confirmed change.** `saved: true`, `saved: false` (nothing was sent), or `saved: 'unknown'` when Mindbody refused, failed or did not answer: read the appointments back before doing anything else.
+
 ### `addAppointment`
 Book a new appointment.
 

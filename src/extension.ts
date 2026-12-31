@@ -7,6 +7,7 @@ export const EXTENSION_FIXED_ENV = {
   MINDBODY_OAUTH_REDIRECT_URI: 'https://127.0.0.1:8787/callback',
   MCP_TRANSPORT: 'stdio',
   MCP_READ_ONLY: 'true',
+  MCP_BOOKING_EDITORS: '',
 } as const;
 
 async function startExtension(): Promise<void> {

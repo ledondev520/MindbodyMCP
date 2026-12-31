@@ -28,6 +28,8 @@ MCP_SERVER_NAME=mindbody-mcp
 # MCP_CORS_ORIGIN=*  # SSE only: Access-Control-Allow-Origin, one origin or *; no Allow-Credentials is sent
 # MCP_DNS_REBINDING_PROTECTION=false  # SSE only: opt out of the Host/Origin check
 MCP_READ_ONLY=  # true/1/false/0; unset = read-only for every site; sandbox launchers set false; --read-only/--no-writes and --allow-writes override
+# MCP_BOOKING_EDITORS=a@example.com,b@example.com  # remote + read-only: who may change appointments; unset = nobody
+# MCP_BOOKING_LOG_FILE=/data/booking-changes.jsonl  # required with MCP_BOOKING_EDITORS
 # MINDBODY_DEPLOYMENT=local  # local (default) or remote; remote needs MINDBODY_CREDENTIAL=oauth, http and Cloudflare Access
 # MINDBODY_CREDENTIAL=shared  # shared (default) or oauth; local + oauth signs in with bun run signin
 # MINDBODY_TOKEN_STORE_DIR=<dir>  # oauth only: encrypted per-(site, sub) token records; required for remote (on the volume), default ~/.mindbody-mcp/tokens for local
@@ -37,6 +39,13 @@ MCP_READ_ONLY=  # true/1/false/0; unset = read-only for every site; sandbox laun
 
 ## Read-only mode
 Write tools are hidden and rejected, and only `GET`, `HEAD` and `OPTIONS` reach Mindbody (plus the internal `POST /usertoken/issue` and `/usertoken/renew`), when read-only mode is active. It is on by default for every site, sandbox included; the sandbox launchers (`dev:sandbox`, `launch:sandbox`, sandbox sidecar) set `MCP_READ_ONLY=false` unless it is already set. A direct `tools/call` to a write tool returns an error naming `MCP_READ_ONLY` and the tool before any tool code, request, cache change or pricing-map write, `test` dry runs included. Reads are unchanged. `MCP_READ_ONLY` accepts `true`/`1`/`false`/`0` case-insensitively; any other value refuses startup. `--read-only` (alias `--no-writes`) and `--allow-writes` override it. A flag override logs one stderr line naming the flag, the incoming value and the result. `launch:prod` is read-only even with `MCP_READ_ONLY=false` in the shell; writes need `--allow-writes --confirm-prod-writes`.
+
+## Booking changes for named people
+On a remote server in read-only mode, `MCP_BOOKING_EDITORS` lets the listed people book, change and cancel appointments. Everyone else, and every other write, stays read-only.
+- `MCP_BOOKING_EDITORS` is a comma-separated list of the email addresses Cloudflare Access verifies, compared without regard to case. Unset or empty means nobody. It needs `MINDBODY_DEPLOYMENT=remote` and read-only mode; anything else, or a malformed address, refuses startup.
+- `MCP_BOOKING_LOG_FILE` is required with it: a JSON-lines file on persistent storage. Each confirmed change adds a line before it is sent and another with the outcome (`saved` or `not-confirmed`), holding the caller's email, the time and record IDs. Notes text and client names are not written. If the first line cannot be written, the change is not sent.
+- To stop all booking changes, empty the list and restart. Pending previews are lost on a restart, which is harmless.
+- What the tools accept is in [`docs/TOOLS.md`](TOOLS.md#booking-changes-on-a-remote-read-only-server).
 
 ## Late-cancel windows
 The v6 API does not expose a site's late-cancel windows, so the operator states them. `MINDBODY_LATE_CANCEL_WINDOW_HOURS` is the default. `MINDBODY_LATE_CANCEL_WINDOW_RULES` is an optional JSON array checked first, in order; first match wins.

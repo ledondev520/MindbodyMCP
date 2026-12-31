@@ -107,13 +107,13 @@ export class MindbodyApiClient implements IMindbodyClient {
 
     this.client.interceptors.request.use(attachAuthHeaders);
     this.client.interceptors.request.use((config) => {
-      assertMethodAllowed(config.method, config.url, this.readOnlyOverride ?? isReadOnlyMode());
+      assertMethodAllowed(config.method, config.url, this.readOnlyOverride ?? isReadOnlyMode(), config.data);
       return config;
     });
   }
 
   private async request<T>(config: AxiosRequestConfig): Promise<T> {
-    assertMethodAllowed(config.method, config.url, this.readOnlyOverride ?? isReadOnlyMode());
+    assertMethodAllowed(config.method, config.url, this.readOnlyOverride ?? isReadOnlyMode(), config.data);
     assertPagedGet(config.method, config.url, config.params);
     const state: RetryState = { reauthUsed: false, backoffs: 0 };
     for (;;) {

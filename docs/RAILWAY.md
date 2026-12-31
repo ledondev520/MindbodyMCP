@@ -232,6 +232,10 @@ setting. `MCP_READ_ONLY=true|1|false|0` overrides the default; any other value
 refuses startup. Inbound `POST /mcp` still works; only write tool calls are
 refused.
 
+`MCP_BOOKING_EDITORS` lets named people change appointments while the server
+stays read-only for everything else: see
+[Configuration](CONFIGURATION.md#booking-changes-for-named-people).
+
 For a read-only production beta, do not set `MCP_READ_ONLY=false`, and do not
 use `--allow-writes`, `--confirm-prod-writes` or any production write test.
 A production write test is a separate, explicitly approved step with safe test
