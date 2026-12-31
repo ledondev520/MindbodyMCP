@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `updatePricingOption` (#255) changes one pricing option's name, price, online price, sell-online setting or discontinued setting. A price change needs the current price, options restricted to memberships are refused, and success needs a fresh read that shows the new values and no other change. Mindbody refused the live calls, made with two different sign-ins, with "This method belongs to a restricted domain", so it probably needs access from Mindbody before it works (E-11).
 - On a remote read-only server, `MCP_BOOKING_EDITORS` names the people who may book, change and cancel appointments. Each change is previewed, confirmed with a one-use code and written to `MCP_BOOKING_LOG_FILE`. No email is sent and no payment is taken. Every other write stays blocked.
 - The pricing map accepts a `master` title, and `setStylistTier` takes `chargesAs` for someone who charges at a different level from their seniority. `resolveCheckoutService` and `getPricingMap` return both. Update the server before using either in a map file: earlier versions reject the whole file.
 

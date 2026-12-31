@@ -280,9 +280,13 @@ export const STUB_FIXTURES = {
 
   service: {
     Id: 501,
+    ProductId: 501,
     Name: '10 Class Pack',
     Price: 220,
     OnlinePrice: 199,
+    SellOnline: true,
+    Discontinued: false,
+    RestrictToMembershipIds: [],
     TaxIncluded: 25,
     TaxRate: 0.07,
     ProgramId: 3,
@@ -868,6 +872,7 @@ export class MindbodyStub {
   sites: Array<Record<string, unknown>> = [STUB_FIXTURES.site];
   private readonly contactLogs: Array<Record<string, unknown>> = CONTACT_LOG_FIXTURES.logs.map((log) => ({ ...log }));
   private readonly notesByClientId = new Map<string, string>();
+  private readonly pricingOption: Record<string, unknown> = { ...STUB_FIXTURES.service };
   private readonly clientServices = STUB_FIXTURES.clientCompleteInfo.ClientServices.map((service) => ({ ...service }));
   private nextContactLogId: number = Math.max(...CONTACT_LOG_FIXTURES.logs.map((log) => Number(log.Id))) + 1;
 
@@ -1275,8 +1280,17 @@ export class MindbodyStub {
     );
 
     this.route('GET', '/sale/services', (request) =>
-      listResponse('Services', [STUB_FIXTURES.service], request.query)
+      listResponse('Services', [this.pricingOption], request.query)
     );
+
+    this.route('POST', '/pricingoption/updatepricingoption', (request) => {
+      const { ProductId, ...changes } = (request.body ?? {}) as Record<string, unknown>;
+      if (ProductId !== this.pricingOption.ProductId) {
+        return { status: 400, body: { Error: { Code: 'InvalidParameter', Message: 'ProductId was not found' } } };
+      }
+      Object.assign(this.pricingOption, changes);
+      return { status: 200, body: {} };
+    });
 
     this.route('GET', '/site/sites', (request) => {
       const wanted = request.queryAll['SiteIds[]'] ?? [];

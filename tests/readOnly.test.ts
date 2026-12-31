@@ -128,6 +128,7 @@ describe("tool classification", () => {
         "addContactLog",
         "deleteContactLog",
         "updateClientService",
+        "updatePricingOption",
       ].sort()
     );
     expect(toolAnnotations("checkoutShoppingCart")).toEqual({ readOnlyHint: false, destructiveHint: true });
@@ -160,6 +161,7 @@ describe("outbound method guard", () => {
     expect(isAllowedInReadOnly("POST", "https://api.mindbodyonline.com/public/v6/usertoken/renew?x=1")).toBe(true);
     expect(isAllowedInReadOnly("POST", "https://signin.mindbodyonline.com/connect/token")).toBe(true);
     expect(isAllowedInReadOnly("POST", "/sale/checkoutshoppingcart")).toBe(false);
+    expect(isAllowedInReadOnly("POST", "/pricingoption/updatepricingoption")).toBe(false);
     expect(isAllowedInReadOnly("PUT", "/client/updateclient")).toBe(false);
     expect(isAllowedInReadOnly("PATCH", "/client/updateclient")).toBe(false);
     expect(isAllowedInReadOnly("DELETE", "/class/removeclientfromclass")).toBe(false);

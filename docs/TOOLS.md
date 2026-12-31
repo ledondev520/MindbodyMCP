@@ -299,6 +299,28 @@ Get available services (class packages, memberships).
 
 **Returns:** `{ services: [{ id, name, price, onlinePrice, taxIncludedAmount, taxRate, programId, count, expirationUnit, expirationLength, membershipId, priority }], totalServices }`. `taxIncludedAmount` is the amount of tax already in `price` (the spec's `TaxIncluded` is a number, not a flag). `priority` is the string `High`, `Medium` or `Low`. A service has no session type or prerequisite of its own (C-19).
 
+### `updatePricingOption`
+Change one pricing option's name, price, online price, sell-online setting or discontinued setting (`POST /pricingoption/updatepricingoption`). Write tool: hidden from `tools/list` and refused on `tools/call` in read-only mode, before any request. `MCP_BOOKING_EDITORS` does not grant access to it.
+
+A price change affects every later sale from the moment it saves, and every service linked to the option shares it. The endpoint has no `Test` field, so there is no dry run.
+
+**Mindbody refused every live call (E-11):** on production it answered `DeniedAccess`, "This method belongs to a restricted domain", to both the shared source login and the owner's own sign-in, so the integration probably needs Mindbody to grant access before this tool can change anything. No effect of the endpoint has been observed. In particular, it is not known what it does to existing contracts, contract templates and autopays that use the option. The tool does not ask for them to be updated.
+
+**Parameters:**
+- `pricingOptionId` (required): `services[].id` from `getServices`
+- `name` (optional): Not blank, at most 100 characters
+- `price`, `onlinePrice` (optional): 0 or more, at most two decimals. The one not given is not sent, and the second read checks that it did not move (whether Mindbody leaves it alone is unverified)
+- `currentPrice`, `currentOnlinePrice`: The price you believe Mindbody holds now. Required with `price` and `onlinePrice` respectively, held to the same format, and checked whenever given
+- `sellOnline`, `discontinued` (optional): Booleans
+
+Give at least one field to change. Only the fields given are sent, with the `ProductId` of the option as read.
+
+**Refused with no POST:** invalid arguments, including `test` or any other argument not listed here (before any request); an option not in the list, or a list that could not be read (the message says which); a current price that differs from Mindbody's, which the message shows; an option restricted to certain memberships, or for which Mindbody does not say, because the update might remove the restriction; and an ID that another option also uses as its `Id` or `ProductId`.
+
+**Returns:** `{ success, accepted, unchanged, pricingOptionId, productId, pricingOptionName, before, after, otherChanges, warning, message }`. `productId` is the `ProductId` Mindbody listed for the option, which the update is sent with. `before` and `after` hold only the requested fields. The option is read again after the POST, and `success` is true only when that read shows the requested values and every other field as it was. `otherChanges` lists other fields that moved, as `{ field, before, after }` with Mindbody's field names, and `not returned by Mindbody` where a read left the field out; on a site with tax-inclusive prices, `TaxIncluded` may follow a new price and is still reported this way. `warning` says when the price and online price were the same and now differ. `unchanged: true` means the option already had these values and no update was sent.
+
+`accepted: true` with `success: false` means Mindbody took the request but the second read failed, no longer lists the option, or is not as expected. Both reads ask for discontinued options, and one discontinued in the web admin was still listed (E-11). If one does disappear after `discontinued: true` the message says that may be expected. A 5xx or lost response is never retried, and the message says the outcome is unknown and how to check it. `getServices` leaves out discontinued options and does not show `sellOnline`, so check those two in the Mindbody web admin.
+
 ### `resolveCheckoutService`
 Pick the single-visit service that a staff member's charging level books for a session type, from the local [pricing map](API.md#pricing-map-checkout-service-by-stylist-title), and check it against the live catalogue.
 

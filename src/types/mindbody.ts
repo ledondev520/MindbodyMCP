@@ -275,6 +275,27 @@ export interface UpdateClientServiceResponse {
   ClientService?: Partial<ClientServiceWithActivationType> | null;
 }
 
+export interface PricingOptionRow {
+  [field: string]: unknown;
+  Id?: string | number;
+  ProductId?: number;
+  Name?: string;
+  Price?: number;
+  OnlinePrice?: number | null;
+  SellOnline?: boolean;
+  Discontinued?: boolean;
+  RestrictToMembershipIds?: number[] | null;
+}
+
+export interface UpdatePricingOptionRequest {
+  ProductId: number;
+  Name?: string;
+  Price?: number;
+  OnlinePrice?: number;
+  SellOnline?: boolean;
+  Discontinued?: boolean;
+}
+
 export interface ClientArrival {
   ArrivalProgramID: number;
   ArrivalProgramName?: string;

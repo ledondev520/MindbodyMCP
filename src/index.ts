@@ -83,6 +83,8 @@ import {
 } from './tools/clientManagement.js';
 import {
   getServicesTool,
+  updatePricingOptionTool,
+  type UpdatePricingOptionInput,
   getPackagesTool,
   getProductsTool,
   checkoutShoppingCartTool,
@@ -725,6 +727,30 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
             classId: { type: 'number', description: 'Class ID' },
             hideRelatedPrograms: { type: 'boolean', description: 'Hide related programs' },
           },
+        },
+      },
+      {
+        name: 'updatePricingOption',
+        description:
+          "Change one pricing option's name, price, online price, sell-online setting or discontinued setting. " +
+          'A price change affects every later sale of the option from the moment it saves, and every service linked to the option shares it. ' +
+          'Existing contracts and autopays are not deliberately updated. There is no dry run. ' +
+          'Changing a price needs the current one, and the call is refused if Mindbody holds a different price. ' +
+          'An option restricted to certain memberships is refused. ' +
+          'success is true only when a fresh read shows the requested values and no other change',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            pricingOptionId: { type: 'number', description: 'services[].id from getServices' },
+            name: { type: 'string', description: 'New name, at most 100 characters' },
+            price: { type: 'number', description: 'New price, 0 or more, at most two decimals. Needs currentPrice. The online price is not sent unless given' },
+            currentPrice: { type: 'number', description: 'The price you believe Mindbody holds now' },
+            onlinePrice: { type: 'number', description: 'New online price, 0 or more, at most two decimals. Needs currentOnlinePrice. The price is not sent unless given' },
+            currentOnlinePrice: { type: 'number', description: 'The online price you believe Mindbody holds now' },
+            sellOnline: { type: 'boolean', description: 'Whether the option is sold online' },
+            discontinued: { type: 'boolean', description: 'true retires the option, false brings it back' },
+          },
+          required: ['pricingOptionId'],
         },
       },
       {
@@ -1576,6 +1602,10 @@ const salesToolHandlers: Record<string, ToolHandler> = {
       args.hideRelatedPrograms as boolean | undefined
     );
     return jsonResult(servicesResult);
+  },
+  updatePricingOption: async (args) => {
+    const updateResult = await updatePricingOptionTool(args as unknown as UpdatePricingOptionInput);
+    return jsonResult(updateResult);
   },
   resolveCheckoutService: async (args) => {
     const resolved = await resolveCheckoutServiceTool(

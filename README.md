@@ -167,6 +167,7 @@ The server provides the tools below, grouped by category:
 
 ### 💰 Sales & Commerce
 - `getServices` - View available services. `priority` is the string "High"/"Medium"/"Low" and `taxIncludedAmount` is a money amount, because that is what the API defines
+- `updatePricingOption` - Change one pricing option's name, price, online price, sell-online setting or discontinued setting. It needs the current price to change a price, refuses options restricted to memberships, and succeeds only when a fresh read shows the new values and no other change. No dry run. Mindbody refused the live calls as a restricted method, so it probably needs access from Mindbody first (E-11)
 - `resolveCheckoutService` - At checkout, the single-visit service for a stylist's title and a session type, checked against the live catalogue. Needs the local pricing map (see below); any status other than `resolved` means stop and ask
 - `getPricingMap` - The local staff title and session-type map, with live staff names. Flags mapped staff no longer on the staff list
 - `setStylistTier` - Set or clear one staff member's title, and the level they charge at when it differs. Ungated until RBAC lands

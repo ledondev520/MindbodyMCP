@@ -39,6 +39,7 @@ const STAFF_PATH = '/public/v6/staff/staff';
 const CLIENT_SCHEDULE_PATH = '/public/v6/client/clientschedule';
 const CONTACT_LOGS_PATH = '/public/v6/client/contactlogs';
 const ADD_CONTACT_LOG_PATH = '/public/v6/client/addcontactlog';
+const UPDATE_PRICING_OPTION_PATH = '/public/v6/pricingoption/updatepricingoption';
 const UPDATE_CLIENT_SERVICE_PATH = '/public/v6/client/updateclientservice';
 const DELETE_CONTACT_LOG_PATH = '/public/v6/client/deletecontactlog';
 
@@ -77,6 +78,7 @@ const EXPECTED_TOOL_NAMES = [
   'deleteContactLog',
   'updateClientService',
   'getServices',
+  'updatePricingOption',
   'resolveCheckoutService',
   'getPricingMap',
   'setStylistTier',
@@ -2721,6 +2723,29 @@ describe('domain — service definitions', () => {
     expect(request.query.Limit).toBe('200');
   });
 
+  itE2E('updatePricingOption sends one POST with only the requested fields, and getServices then returns the new price', async () => {
+    const listedPrice = async () => {
+      const listed = resultJson(await client.callTool({ name: 'getServices', arguments: {} }));
+      return listed.services.find((service: any) => service.id === 501).price;
+    };
+    const update = async (price: number, currentPrice: number) =>
+      resultJson(await client.callTool({ name: 'updatePricingOption', arguments: { pricingOptionId: 501, price, currentPrice } }));
+    expect(await listedPrice()).toBe(220);
+
+    stub.resetLog();
+    expect(await update(230, 210)).toMatchObject({ success: false });
+    const dryRun = await client.callTool({ name: 'updatePricingOption', arguments: { pricingOptionId: 501, price: 230, currentPrice: 220, test: true } });
+    expect(resultJson(dryRun)).toMatchObject({ success: false, message: expect.stringContaining('no dry run') });
+    expect(stub.requestsTo(UPDATE_PRICING_OPTION_PATH, 'POST')).toEqual([]);
+
+    expect(await update(230, 220)).toMatchObject({ success: true, before: { price: 220 }, after: { price: 230 } });
+    expect(stub.requestsTo(UPDATE_PRICING_OPTION_PATH, 'POST').map((post) => post.body)).toEqual([{ ProductId: 501, Price: 230 }]);
+    expect(await listedPrice()).toBe(230);
+
+    expect((await update(220, 230)).success).toBe(true);
+    expect(await listedPrice()).toBe(220);
+  });
+
   itE2E('getSessionTypes maps DefaultTimeLength onto defaultDuration', async () => {
     stub.resetLog();
 
@@ -2897,6 +2922,7 @@ const WRITE_TOOL_CALLS: Record<string, Record<string, unknown>> = {
   addContactLog: { clientId: STUB_FIXTURES.clientId, contactMethod: 'Email', test: true },
   deleteContactLog: { clientId: STUB_FIXTURES.clientId, contactLogId: 1 },
   updateClientService: { clientId: STUB_FIXTURES.clientId, serviceId: 7102, activeDate: '2026-02-01', test: true },
+  updatePricingOption: { pricingOptionId: STUB_FIXTURES.service.Id, price: 1, currentPrice: 220 },
 };
 
 function snapshotDir(dir: string): Record<string, string> {
