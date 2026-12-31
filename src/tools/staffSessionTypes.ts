@@ -2,9 +2,6 @@ import { fetchAllPages, mindbodyClient, type IMindbodyClient } from '../api/clie
 import { RefusedRequestError } from '../api/refusedRequestError.js';
 import type { GetStaffSessionTypesRequest, StaffSessionType } from '../types/mindbody.js';
 
-export const STAFF_SESSION_TYPE_KINDS = ['Class', 'Enrollment', 'Appointment', 'Resource', 'Media', 'Arrival'] as const;
-export type StaffSessionTypeKind = (typeof STAFF_SESSION_TYPE_KINDS)[number];
-
 export interface StaffSessionTypeSummary {
   id: number;
   name: string;
@@ -27,11 +24,6 @@ const EMPTY_RESULT_NOTE =
 function assertStaffId(staffId: number): void {
   if (Number.isSafeInteger(staffId) && staffId > 0) return;
   throw new Error('staffId is required and must be a positive whole number; find it with getStaff');
-}
-
-function assertKind(type: string | undefined): void {
-  if (type === undefined || STAFF_SESSION_TYPE_KINDS.some((kind) => kind === type)) return;
-  throw new Error(`type must be one of ${STAFF_SESSION_TYPE_KINDS.join(', ')}`);
 }
 
 function explainRefusal(error: unknown): unknown {
@@ -63,7 +55,6 @@ function summarise(row: StaffSessionType): StaffSessionTypeSummary {
 
 export async function getStaffSessionTypesTool(
   staffId: number,
-  type?: StaffSessionTypeKind,
   programIds?: number[],
   onlineOnly: boolean = false,
   client: IMindbodyClient = mindbodyClient
@@ -74,7 +65,6 @@ export async function getStaffSessionTypesTool(
   note?: string;
 }> {
   assertStaffId(staffId);
-  assertKind(type);
 
   const request: GetStaffSessionTypesRequest = { StaffId: staffId, ProgramIds: programIds, OnlineOnly: onlineOnly };
   const { items } = await fetchAllPages<StaffSessionType>(
@@ -86,12 +76,12 @@ export async function getStaffSessionTypesTool(
     throw explainRefusal(error);
   });
 
-  const sessionTypes = items.filter((row) => type === undefined || row.Type === type).map(summarise);
+  const sessionTypes = items.map(summarise);
 
   return {
     staffId,
     sessionTypes,
     totalSessionTypes: sessionTypes.length,
-    ...(items.length === 0 ? { note: EMPTY_RESULT_NOTE } : {}),
+    ...(sessionTypes.length === 0 ? { note: EMPTY_RESULT_NOTE } : {}),
   };
 }

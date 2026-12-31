@@ -247,7 +247,7 @@ export const STUB_FIXTURES = {
 
   staffSessionType: {
     StaffId: 42,
-    Type: 'Appointment',
+    Type: 'All',
     Id: 9,
     Name: 'Personal Training',
     NumDeducted: 1,

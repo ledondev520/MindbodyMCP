@@ -3,14 +3,14 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { mindbodyAuth, MindbodyAuthError } from '../src/api/auth.js';
 import { MindbodyApiClient } from '../src/api/client.js';
-import { getStaffSessionTypesTool, type StaffSessionTypeKind } from '../src/tools/staffSessionTypes.js';
+import { getStaffSessionTypesTool } from '../src/tools/staffSessionTypes.js';
 import { SpecValidatingClient } from './spec-validating-client.js';
 
 const spec = JSON.parse(readFileSync(resolve(__dirname, '../docs/openapi.json'), 'utf-8'));
 
 const HAIRCUT = {
   StaffId: 4,
-  Type: 'Appointment',
+  Type: 'All',
   Id: 9,
   Name: 'Haircut',
   NumDeducted: 1,
@@ -25,7 +25,6 @@ const HAIRCUT = {
   PayRateType: 'Flat',
   PayRateAmount: 987.65,
 };
-const YOGA = { ...HAIRCUT, Id: 10, Name: 'Yoga', Type: 'Class' };
 
 const page = (rows: unknown[]) => ({
   StaffSessionTypes: rows,
@@ -34,7 +33,7 @@ const page = (rows: unknown[]) => ({
 
 describe('getStaffSessionTypesTool', () => {
   it("returns the staff member's own lengths and never the pay rate", async () => {
-    const result = await getStaffSessionTypesTool(4, undefined, undefined, undefined, new SpecValidatingClient(spec, page([HAIRCUT])));
+    const result = await getStaffSessionTypesTool(4, undefined, undefined, new SpecValidatingClient(spec, page([HAIRCUT])));
 
     expect(result).toEqual({
       staffId: 4,
@@ -42,7 +41,7 @@ describe('getStaffSessionTypesTool', () => {
         {
           id: 9,
           name: 'Haircut',
-          type: 'Appointment',
+          type: 'All',
           timeLength: 45,
           prepTime: 5,
           finishTime: 10,
@@ -59,38 +58,30 @@ describe('getStaffSessionTypesTool', () => {
     expect(JSON.stringify(result)).not.toMatch(/pay|987\.65/i);
   });
 
+  it('keeps a null prep or finish time as null, not zero', async () => {
+    const row = { ...HAIRCUT, PrepTime: null, FinishTime: null };
+    const result = await getStaffSessionTypesTool(4, undefined, undefined, new SpecValidatingClient(spec, page([row])));
+    expect(result.sessionTypes[0]).toMatchObject({ prepTime: null, finishTime: null });
+  });
+
   it('reads every page', async () => {
     const rows = Array.from({ length: 450 }, (_, index) => ({ ...HAIRCUT, Id: index + 1 }));
-    const result = await getStaffSessionTypesTool(4, undefined, undefined, undefined, new SpecValidatingClient(spec, page(rows)));
+    const result = await getStaffSessionTypesTool(4, undefined, undefined, new SpecValidatingClient(spec, page(rows)));
     expect(result.sessionTypes.map((row) => row.id)).toEqual(rows.map((row) => row.Id));
     expect(result.totalSessionTypes).toBe(450);
   });
 
-  it('filters by type after the read and counts only the matching rows', async () => {
-    const client = new SpecValidatingClient(spec, page([HAIRCUT, YOGA]));
-    const appointments = await getStaffSessionTypesTool(4, 'Appointment', undefined, undefined, client);
-    expect(appointments.sessionTypes.map((row) => row.id)).toEqual([9]);
-    expect(appointments.totalSessionTypes).toBe(1);
-
-    const media = await getStaffSessionTypesTool(4, 'Media', undefined, undefined, client);
-    expect(media.sessionTypes).toEqual([]);
-    expect(media.note, 'rows were returned, so the permission is not in doubt').toBeUndefined();
-  });
-
   it('an empty answer names the permission instead of passing for proof that nothing is assigned', async () => {
-    const result = await getStaffSessionTypesTool(4, undefined, undefined, undefined, new SpecValidatingClient(spec, page([])));
+    const result = await getStaffSessionTypesTool(4, undefined, undefined, new SpecValidatingClient(spec, page([])));
     expect(result.totalSessionTypes).toBe(0);
     expect(result.note).toContain('ManageStaffPayRates');
   });
 
-  it('refuses a missing or invalid staffId and an unknown type before any request', async () => {
+  it('refuses a missing or invalid staffId before any request', async () => {
     const client = new SpecValidatingClient(spec, page([HAIRCUT]));
     for (const staffId of [undefined, 0, -4, 1.5, Number.NaN, '4']) {
-      await expect(getStaffSessionTypesTool(staffId as number, undefined, undefined, undefined, client)).rejects.toThrow('staffId is required');
+      await expect(getStaffSessionTypesTool(staffId as number, undefined, undefined, client)).rejects.toThrow('staffId is required');
     }
-    await expect(
-      getStaffSessionTypesTool(4, 'appointment' as StaffSessionTypeKind, undefined, undefined, client)
-    ).rejects.toThrow('type must be one of');
   });
 });
 
@@ -116,7 +107,7 @@ describe('getStaffSessionTypesTool over a real MindbodyApiClient', () => {
   }
 
   const messageOf = (client: MindbodyApiClient): Promise<string> =>
-    getStaffSessionTypesTool(4, undefined, undefined, undefined, client).then(
+    getStaffSessionTypesTool(4, undefined, undefined, client).then(
       () => { throw new Error('expected the tool to fail'); },
       (error: Error) => error.message
     );

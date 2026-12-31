@@ -492,11 +492,12 @@ Get the session types one staff member is set up for, with that person's own app
 
 **Parameters:**
 - `staffId` (required): One staff ID, from `getStaff`
-- `type` (optional): `Class`, `Enrollment`, `Appointment`, `Resource`, `Media` or `Arrival`. The endpoint has no such filter, so the server reads every row and filters afterwards
-- `programIds` (optional): Filter by programs
+- `programIds` (optional): Filter by programs, with IDs from `getPrograms`. This is the way to narrow the list to one kind of service
 - `onlineOnly` (optional, default false): Only session types that can be booked online
 
-**Returns:** `{ staffId, sessionTypes, totalSessionTypes, note? }`. Each session type has `id`, `name`, `type`, `timeLength`, `prepTime` and `finishTime` (minutes), `numDeducted`, `programId`, `category`, `categoryId`, `subcategory` and `subcategoryId`. `totalSessionTypes` counts the rows returned after the `type` filter.
+**Returns:** `{ staffId, sessionTypes, totalSessionTypes, note? }`. Each session type has `id`, `name`, `type`, `timeLength`, `prepTime` and `finishTime` (minutes), `numDeducted`, `programId`, `category`, `categoryId`, `subcategory` and `subcategoryId`. `totalSessionTypes` counts the rows returned. `prepTime` and `finishTime` can be `null`.
+
+**There is no filter by type.** In a production check of one staff member every row had `type: "All"`, for appointment services too, so `type` does not tell appointments from classes (E-9 in [`mindbody-spec-discrepancies.md`](mindbody-spec-discrepancies.md)).
 
 **Pay rates are left out.** Mindbody also sends `PayRateType` and `PayRateAmount`. The tool drops both, because they are one person's pay.
 

@@ -106,7 +106,7 @@ import {
   getStaffTool,
   getActivationCodeTool,
 } from './tools/siteManagement.js';
-import { getStaffSessionTypesTool, STAFF_SESSION_TYPE_KINDS, type StaffSessionTypeKind } from './tools/staffSessionTypes.js';
+import { getStaffSessionTypesTool } from './tools/staffSessionTypes.js';
 import { getSignedInStaffTool } from './tools/staffIdentity.js';
 import {
   getStaffAppointmentsTool,
@@ -281,8 +281,7 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
           type: 'object',
           properties: {
             staffId: { type: 'number', description: 'Staff ID (a single staff member, from getStaff)' },
-            type: { type: 'string', enum: [...STAFF_SESSION_TYPE_KINDS], description: 'Return only this type, e.g. Appointment' },
-            programIds: { type: 'array', items: { type: 'number' }, description: 'Program IDs' },
+            programIds: { type: 'array', items: { type: 'number' }, description: 'Program IDs from getPrograms. Use this to narrow the list to one kind of service' },
             onlineOnly: { type: 'boolean', description: 'Only session types that can be booked online (default false)' },
           },
           required: ['staffId'],
@@ -1685,7 +1684,6 @@ const siteToolHandlers: Record<string, ToolHandler> = {
   getStaffSessionTypes: async (args) => {
     const staffSessionTypesResult = await getStaffSessionTypesTool(
       args.staffId as number,
-      args.type as StaffSessionTypeKind | undefined,
       args.programIds as number[] | undefined,
       args.onlineOnly as boolean | undefined
     );

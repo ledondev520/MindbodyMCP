@@ -2724,20 +2724,19 @@ describe('domain — service definitions', () => {
 
     const result = await client.callTool({
       name: 'getStaffSessionTypes',
-      arguments: { staffId: 42, type: 'Appointment', programIds: [3, 5], onlineOnly: true },
+      arguments: { staffId: 42, programIds: [3, 5], onlineOnly: true },
     });
     expect(result.isError).toBeFalsy();
 
     const payload = resultJson(result);
     expect(payload.staffId).toBe(42);
-    expect(payload.sessionTypes[0]).toMatchObject({ id: 9, timeLength: 75, prepTime: 5, finishTime: 10 });
+    expect(payload.sessionTypes[0]).toMatchObject({ id: 9, type: 'All', timeLength: 75, prepTime: 5, finishTime: 10 });
     expect(resultText(result)).not.toContain('987.65');
 
     const [request] = stub.requestsTo('/public/v6/staff/sessiontypes', 'GET');
     expect(request.query.StaffId).toBe('42');
     expect(request.queryAll['ProgramIds[]']).toEqual(['3', '5']);
     expect(request.query.OnlineOnly).toBe('true');
-    expect(request.query, 'the endpoint documents no type filter').not.toHaveProperty('Type');
   });
 });
 
