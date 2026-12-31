@@ -92,7 +92,7 @@ export class CallerTokenRenewal {
     if ('transient' in outcome) {
       throw new MindbodyAuthError(
         `Mindbody token refresh failed for ${caller}; the stored sign-in is kept. ` +
-          `Retry later; if it keeps failing, ${signInInstruction()} to sign in again`
+          `Retry later; if it keeps failing, sign in again: ${signInInstruction()}`
       );
     }
     if ('permanent' in outcome) {

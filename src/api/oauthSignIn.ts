@@ -1,13 +1,19 @@
 import { createHash, randomBytes } from 'node:crypto';
 import axios from 'axios';
 import { createRemoteJWKSet, errors as joseErrors, jwtVerify, type JWTVerifyGetKey } from 'jose';
-import { LOGIN_ENV, isLocalOAuth, LOCAL_SIGN_IN_COMMAND, SIGN_IN_PATH, type AuthSetup } from './authMode.js';
+import {
+  LOGIN_ENV,
+  isLocalOAuth,
+  LOCAL_SIGN_IN_COMMAND,
+  OAUTH_REDIRECT_URI_ENV,
+  SIGN_IN_PATH,
+  type AuthSetup,
+} from './authMode.js';
 import { AUTH_REQUEST_TIMEOUT_MS } from './authRequest.js';
 import { OAUTH_CLIENT_ID_ENV } from './fileTokenStore.js';
 import type { StoredMindbodyToken, TokenStore } from './tokenStore.js';
 
 export const OAUTH_WEB_CLIENT_AUTH_ENV = 'MINDBODY_OAUTH_CLIENT_SECRET';
-export const OAUTH_REDIRECT_URI_ENV = 'MINDBODY_OAUTH_REDIRECT_URI';
 export const IDENTITY_BASE_URL = 'https://signin.mindbodyonline.com';
 export const SIGN_IN_SCOPE = 'openid email profile Mindbody.Api.Public.v6 offline_access';
 export const STAFF_USER_TYPE = 'MindbodyAccountStaff';

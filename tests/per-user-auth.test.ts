@@ -234,6 +234,16 @@ describe('per-user auth at the auth layer', () => {
     }
   });
 
+  it('gives an unsigned remote caller the full sign-in link on the host of the registered redirect', async () => {
+    process.env.MINDBODY_OAUTH_REDIRECT_URI = 'https://mcp.example.com/oauth/callback';
+
+    const error = await runWithCaller({ caller: 'alice@example.com', tokens: store }, () =>
+      mindbodyAuth.getAuthHeaders()
+    ).catch((caught: unknown) => caught);
+
+    expect((error as Error).message).toContain('open https://mcp.example.com/oauth/start in a browser');
+  });
+
   it('refuses a caller with no request context rather than falling back to the source login', async () => {
     const post = spyOn(axios, 'post').mockImplementation(async () => {
       throw new Error('per-user mode must not call /usertoken/issue');

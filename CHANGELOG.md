@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- On a remote server, the message for a caller with no Mindbody sign-in now gives the full sign-in link instead of the path `/oauth/start`, so a chat app can show it as a link.
+
 ## [3.1.0] - 2026-12-31
 
 ### Added

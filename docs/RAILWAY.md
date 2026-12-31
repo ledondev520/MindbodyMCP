@@ -103,6 +103,10 @@ error code. Reads log one line each time a file becomes unreadable. To recover,
 make the named file in `MINDBODY_TOKEN_STORE_DIR` readable again, or remove it;
 removing it signs out only the people who share that record. No restart is needed.
 
+A caller who has not signed in to Mindbody gets the full sign-in link in the refusal of
+every Mindbody tool call; its host is taken from `MINDBODY_OAUTH_REDIRECT_URI`. Connecting an MCP
+client covers Cloudflare Access only, so each person opens that link once.
+
 A caller signs in at `https://<hostname>/oauth/start`, behind the same
 Cloudflare Access application as `/mcp`. The route redirects to Mindbody's staff
 sign-in for `MINDBODY_SITE_ID` with `response_type=code id_token` and

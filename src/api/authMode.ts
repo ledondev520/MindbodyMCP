@@ -1,5 +1,6 @@
 export const DEPLOYMENT_ENV = 'MINDBODY_DEPLOYMENT';
 export const LOGIN_ENV = 'MINDBODY_CREDENTIAL';
+export const OAUTH_REDIRECT_URI_ENV = 'MINDBODY_OAUTH_REDIRECT_URI';
 export const SIGN_IN_PATH = '/oauth/start';
 export const SIGN_IN_CALLBACK_PATH = '/oauth/callback';
 export const LOCAL_SIGN_IN_COMMAND = 'bun run signin';
@@ -54,10 +55,15 @@ export function isLocalOAuth(setup: AuthSetup): boolean {
   return setup.deployment === 'local' && setup.credential === 'oauth';
 }
 
+function remoteSignInAddress(redirectUri: string | undefined): string {
+  const redirect = redirectUri?.trim();
+  return redirect && URL.canParse(redirect) ? new URL(SIGN_IN_PATH, redirect).href : SIGN_IN_PATH;
+}
+
 export function signInInstruction(setup: AuthSetup = currentAuthSetup()): string {
   return setup.deployment === 'local'
     ? `call the ${START_SIGN_IN_TOOL} tool, or run \`${LOCAL_SIGN_IN_COMMAND}\` where this server is installed`
-    : `sign in at ${SIGN_IN_PATH}`;
+    : `open ${remoteSignInAddress(process.env[OAUTH_REDIRECT_URI_ENV])} in a browser to sign in with your Mindbody staff login, then ask again`;
 }
 
 export interface TransportChoice {
