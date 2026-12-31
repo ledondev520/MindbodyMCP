@@ -143,6 +143,7 @@ describe('assignStaffSessionTypeTool', () => {
     expect(result).toMatchObject({ success: true, wasActiveBefore: false, after: BEFORE });
     expect(result.before).toBeUndefined();
     expect(result.payWarning).toContain('start with no pay');
+    expect(result.payWarning).toContain('old pay rate and times');
   });
 
   it('does not infer anything from rows it cannot identify or that belong to another staff member', async () => {
@@ -326,6 +327,16 @@ describe('assignStaffSessionTypeTool', () => {
       expect(result.message).toContain('getStaffSessionTypes');
       expect(result.payWarning).toBeDefined();
     }
+  });
+
+  it('says that a staff member does not exist, although the details from Mindbody hold a number', async () => {
+    const site = new FakeSite();
+    site.failures['/staff/sessiontypes'] = () =>
+      Response.json({ Error: { Message: `Staff ${STAFF} does not exist.`, Code: 'StaffMemberNotFound' } }, { status: 400 });
+    const result = await assign(site, { active: true });
+    expect(result).toMatchObject({ success: false, outcome: 'refused' });
+    expect(result.message).toContain('staff member does not exist');
+    expect(site.posts).toEqual([]);
   });
 
   it('a sign-in failure keeps its own message', async () => {

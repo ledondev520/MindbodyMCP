@@ -524,14 +524,14 @@ Get the session types one staff member is set up for, with that person's own app
 ### `assignStaffSessionType`
 Assign one staff member to one appointment service, change their times for it, or remove the assignment (`POST /staff/assignsessiontype`). One staff member and one service per call. Write tool: hidden from `tools/list` and refused on `tools/call` in read-only mode, before any request. `MCP_BOOKING_EDITORS` does not grant access to it.
 
-**Checked on production with a test staff profile (E-12 in [`mindbody-spec-discrepancies.md`](mindbody-spec-discrepancies.md)):** assigning, changing one time, a time of `0` and removing. There is no dry run, because the endpoint has no `Test` field.
+**Checked on production with a test staff profile (E-12 in [`mindbody-spec-discrepancies.md`](mindbody-spec-discrepancies.md)):** assigning, changing one time, a time of `0`, removing and assigning again. There is no dry run, because the endpoint has no `Test` field.
 
 **Assigning someone decides what they are paid for that service.** The tool has no pay parameters, sends no pay fields and never returns pay.
 - **A new assignment needs its pay rate set in Mindbody.** On the test profile, which had no other assignments, it started with no pay. The spec says it takes the staff member's default pay rate; that profile's default was not compared.
 - Changing one time on an active assignment kept its pay rate and its other times.
-- The spec says an inactive assignment also keeps its stored values, so assigning a service again may bring back its old rate. This has not been checked.
+- **Assigning a removed service again brought back its old pay rate and its old times.** Check the rate, and send the times if the old ones are wrong.
 
-When the service was not on the active list before, `payWarning` says that the pay rate must be set in Mindbody.
+When a request to assign a service that was not on the active list may have been applied, `payWarning` says to check and set the pay rate in Mindbody.
 
 **Parameters:**
 - `staffId` (required): One staff ID, from `getStaff`
@@ -551,11 +551,11 @@ When the service was not on the active list before, `payWarning` says that the p
 | `unconfirmed` | false | Mindbody accepted it, but the read-back failed or differs, or Mindbody answered for a different staff member or service. An answer without a list, or with rows that cannot be matched to an ID or belong to someone else, counts as a failed read |
 | `unknown` | false | A 5xx or a lost response. Never retried. Check with `getStaffSessionTypes` |
 
-A time that was left out must stay as it was on an existing assignment; if it moved, the result is `unconfirmed`. `null` and `0` count as different, because it is not known whether Mindbody means the same by them. A finish time sent as `0` read back as `0`. If a `0` ever reads back as `null`, the result is `unconfirmed`.
+A time that was left out must stay as it was on an existing assignment; if it moved, the result is `unconfirmed`. A new assignment made without times read back as `null` for all three. Mindbody stores `0` separately, so the two count as different, although the web admin shows both as `0`. Which length Mindbody books when `timeLength` is `null` is not known. If a `0` ever reads back as `null`, the result is `unconfirmed`.
 
-**Error text.** Details from Mindbody are left out when they contain a number or a pay word, because they could show someone's pay.
+**Error text.** Details from Mindbody are left out when they contain a number or a pay word, because they could show someone's pay. An unknown staff ID is reported as such.
 
-**Permission.** The signed-in Mindbody user needs `ManageStaffPayRates`. Without it nothing is written, and the message names the permission.
+**Permission.** The signed-in Mindbody user needs `ManageStaffPayRates`. Without it nothing is written, and the message names the permission. For a staff member who is not set up to take appointments, Mindbody refused both a new service and a previously removed one with `Staff must be able to do appointments`. Changing a service that is still active for such a person was not tried.
 
 ### `getStaff`
 Get all staff members.

@@ -311,8 +311,8 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
         description:
           'Assign one staff member to one appointment service, change their own times for it, or remove the assignment. One service per call. ' +
           'Assigning someone also decides what they are paid for that service, and this tool cannot set or show pay: ' +
-          'a new assignment has been seen to start with no pay, so its rate must be set in Mindbody, and changing the times of an active one keeps its rate. ' +
-          'When the service was not active before, payWarning says so; pass that on to the user. ' +
+          'a new assignment has been seen to start with no pay, and one that was removed earlier to come back with its old rate and times, so check the rate in Mindbody. Changing the times of an active one keeps its rate. ' +
+          'When the result has a payWarning, pass it on to the user. ' +
           'There is no dry run. The assignment is read again afterwards, and success is true only when that read matches. ' +
           'Needs a signed-in Mindbody user with the ManageStaffPayRates permission',
         inputSchema: {

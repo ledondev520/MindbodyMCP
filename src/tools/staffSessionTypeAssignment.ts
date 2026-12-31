@@ -18,7 +18,7 @@ import {
 const NOTHING_CHANGED = 'nothing was changed';
 const PAY_WARNING =
   'This service was not on the active list before, and this tool cannot set its pay rate. A new assignment has been seen to start with no pay, ' +
-  'and an earlier inactive one may bring back its old rate. Set the pay rate for this service in Mindbody.';
+  'and one that was removed earlier to come back with its old pay rate and times. Check and set the pay rate for this service in Mindbody.';
 const ANSWERED_FOR_ANOTHER =
   'Mindbody answered for a different staff member or service, so another assignment may have been changed. Check both in Mindbody and do not repeat the call.';
 const unknownOutcomeMessage = (staffId: number): string =>
