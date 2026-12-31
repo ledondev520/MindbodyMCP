@@ -101,7 +101,7 @@ describe("updateClientTool notes (#252)", () => {
     const cases: Array<[Read, boolean, string]> = [
       [{ Notes: null }, true, "cleared"],
       [{ Notes: "" }, true, "cleared"],
-      [{ Notes: " " }, false, "blank"],
+      [{ Notes: " \r\n" }, true, "cleared"],
       [{ Notes: OLD_NOTE }, false, "different"],
       [{}, false, "unchecked"],
       [{ Notes: 42 }, false, "unchecked"],
@@ -120,7 +120,7 @@ describe("updateClientTool notes (#252)", () => {
   });
 
   it("does not report a replacement as saved when the note is empty or different", async () => {
-    for (const [after, notesOutcome] of [[null, "blank"], [OLD_NOTE, "different"]] as const) {
+    for (const [after, notesOutcome] of [[null, "blank"], [" ", "blank"], [OLD_NOTE, "different"]] as const) {
       const result = await updateClientTool("c-9", { notes: "New" }, true, new NotesClient([{ Notes: after }]));
       expect(result).toMatchObject({ success: false, accepted: true, notesOutcome });
     }

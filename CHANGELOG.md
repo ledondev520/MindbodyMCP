@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `getStaffSessionTypes` (#250) lists the session types one staff member is set up for, with that person's own length, prep and finish times. It needs a Mindbody user with the `ManageStaffPayRates` permission. Pay rates are never returned.
 - `getClients` and `getClientCompleteInfo` return `notes`, `yellowAlert`, `redAlert` and `clientRelationships` on the client (#251). Notes and alerts that hold only whitespace are left out. Relationships come back for a client looked up alone, although the spec says otherwise (D-17).
-- `updateClient` takes `notes`, which replaces the whole account note (#252). A client whose note has different text in it is refused unless `replaceExistingNotes` is true. An empty string asks Mindbody to clear the note; whether it does is unverified (E-10), so the client is read again and `notesOutcome` says what that read shows.
+- `updateClient` takes `notes`, which replaces the whole account note (#252). A client whose note has different text in it is refused unless `replaceExistingNotes` is true. An empty string clears the note (E-10), and a note of only whitespace counts as empty. The client is read again and `notesOutcome` says what that read shows.
 
 ## [3.0.0] - 2026-12-29
 

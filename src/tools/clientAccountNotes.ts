@@ -67,8 +67,7 @@ export async function notesOverwriteRefusal(
 }
 
 function outcomeOf(requested: string, stored: string): NotesOutcome {
-  if (requested === '' && stored === '') return 'cleared';
-  if (stored.trim() === '') return 'blank';
+  if (stored.trim() === '') return requested === '' ? 'cleared' : 'blank';
   return comparable(stored) === comparable(requested) ? 'saved' : 'different';
 }
 
@@ -76,7 +75,7 @@ const CHECK_FIRST = 'Check the client in Mindbody before trying again.';
 
 const OUTCOME_MESSAGES: Record<Exclude<NotesOutcome, 'unchecked'>, string> = {
   saved: 'Client successfully updated. A fresh read shows the new account note.',
-  cleared: 'Client successfully updated. A fresh read shows the account note is empty.',
+  cleared: 'Client successfully updated. A fresh read shows no text in the account note.',
   blank: `Mindbody accepted the update, but a fresh read shows an account note that is empty or holds only whitespace, which is not what was requested. ${CHECK_FIRST}`,
   different: `Mindbody accepted the update, but a fresh read shows a different account note from the one requested. ${CHECK_FIRST}`,
 };

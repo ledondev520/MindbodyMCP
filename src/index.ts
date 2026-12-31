@@ -441,7 +441,7 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
         name: 'updateClient',
         description:
           'Update client information, including the account notes. updates.notes replaces the whole note: to add to it, read it with getClients ' +
-          'first and send the old and new text together. An empty string asks Mindbody to clear the note, and it is not verified that Mindbody does so. ' +
+          'first and send the old and new text together. An empty string clears the note; a value of only whitespace is refused. A stored note of only whitespace counts as empty. ' +
           'A client whose note has different text in it is refused unless replaceExistingNotes is true. After a notes change the client is read again: success is true only when ' +
           'that read shows the requested note, and notesOutcome is saved, cleared, blank (empty or only whitespace, not as requested), different or unchecked (it could not be confirmed). ' +
           'accepted: true with success: false means Mindbody took the whole update but the note is not confirmed. ' +

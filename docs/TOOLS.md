@@ -120,18 +120,18 @@ Update existing client information.
 **Parameters:**
 - `clientId` (required): Client ID
 - `updates` (required): Object with fields to update. Omitted fields are left alone; an empty string is sent to Mindbody as given
-  - `updates.notes`: The account note, which staff write for staff. It replaces the whole note, so to add to one, read it with `getClients` and send the old and new text together. An empty string asks Mindbody to clear the note; whether Mindbody does is unverified (E-10). A value that is not a string (`null` included) or holds only whitespace is refused before any request
+  - `updates.notes`: The account note, which staff write for staff. It replaces the whole note, so to add to one, read it with `getClients` and send the old and new text together. An empty string clears the note (E-10). A value that is not a string (`null` included) or holds only whitespace is refused before any request
 - `replaceExistingNotes` (optional, default false): Lets `updates.notes` replace or clear a note that has text in it
 
-**Notes guard:** with `updates.notes` and without `replaceExistingNotes: true`, the client is read first, inactive clients included. The whole update is refused with no POST when the client has a note with different text, is not found, or cannot be read. A note that holds only whitespace is not protected. The refusal never repeats the note. A note that someone else changes between your read and the write is not detected.
+**Notes guard:** with `updates.notes` and without `replaceExistingNotes: true`, the client is read first, inactive clients included. The whole update is refused with no POST when the client has a note with different text, is not found, or cannot be read. A note that holds only whitespace counts as empty, so it is not protected. The refusal never repeats the note. A note that someone else changes between your read and the write is not detected.
 
 **Returns:** `{ success, client, message }`. With `updates.notes`, the client is read again after the POST and the result adds `accepted: true` and `notesOutcome`. `success` is true only for `saved` and `cleared`. For any other outcome Mindbody accepted the request, including any other fields in it, but the note is not confirmed:
 
 | `notesOutcome` | The fresh read shows |
 |---|---|
 | `saved` | The requested text, ignoring line-ending style and surrounding whitespace |
-| `cleared` | An empty or `null` note, after an empty string was sent |
-| `blank` | A note with no visible text where that was not the request, or whitespace left behind by a clear. `getClients` leaves such a note out, so it cannot tell this from `cleared` |
+| `cleared` | No text (empty, `null` or only whitespace), after an empty string was sent |
+| `blank` | No text (empty, `null` or only whitespace), after text was sent |
 | `different` | Other text |
 | `unchecked` | Nothing usable: the read failed, or returned no such client or no usable `Notes` value. Also used, with no read and no `client`, when Mindbody answered for a different client ID |
 
