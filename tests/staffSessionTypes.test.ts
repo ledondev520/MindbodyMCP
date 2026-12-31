@@ -2,7 +2,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { mindbodyAuth, MindbodyAuthError } from '../src/api/auth.js';
-import { MindbodyApiClient } from '../src/api/client.js';
+import { MindbodyApiClient, type IMindbodyClient } from '../src/api/client.js';
+import { SimpleCache } from '../src/cache/index.js';
 import { getStaffSessionTypesTool } from '../src/tools/staffSessionTypes.js';
 import { SpecValidatingClient } from './spec-validating-client.js';
 
@@ -31,9 +32,30 @@ const page = (rows: unknown[]) => ({
   PaginationResponse: { RequestedLimit: 200, RequestedOffset: 0, PageSize: rows.length, TotalResults: rows.length },
 });
 
+const programs = (rows: unknown[]) => ({
+  Programs: rows,
+  PaginationResponse: { RequestedLimit: 200, RequestedOffset: 0, PageSize: rows.length, TotalResults: rows.length },
+});
+const HAIR_PROGRAM = { Id: 3, Name: 'Hair', ScheduleType: 'Appointment' };
+
+function clientWith(staffRows: unknown[], programRows: unknown[] = [HAIR_PROGRAM]) {
+  const staffClient = new SpecValidatingClient(spec, page(staffRows));
+  const programClient = new SpecValidatingClient(spec, programs(programRows));
+  const requested: string[] = [];
+  const client = Object.create(staffClient) as IMindbodyClient;
+  client.get = ((url: string, config?: object) => {
+    requested.push(url);
+    return (url === '/site/programs' ? programClient : staffClient).get(url, config);
+  }) as IMindbodyClient['get'];
+  return { client, requested };
+}
+
+const readTypes = (client: IMindbodyClient, cache = new SimpleCache()) =>
+  getStaffSessionTypesTool(4, undefined, undefined, client, cache);
+
 describe('getStaffSessionTypesTool', () => {
   it("returns the staff member's own lengths and never the pay rate", async () => {
-    const result = await getStaffSessionTypesTool(4, undefined, undefined, new SpecValidatingClient(spec, page([HAIRCUT])));
+    const result = await readTypes(clientWith([HAIRCUT]).client);
 
     expect(result).toEqual({
       staffId: 4,
@@ -41,7 +63,7 @@ describe('getStaffSessionTypesTool', () => {
         {
           id: 9,
           name: 'Haircut',
-          type: 'All',
+          type: 'Appointment',
           timeLength: 45,
           prepTime: 5,
           finishTime: 10,
@@ -60,15 +82,56 @@ describe('getStaffSessionTypesTool', () => {
 
   it('keeps a null prep or finish time as null, not zero', async () => {
     const row = { ...HAIRCUT, PrepTime: null, FinishTime: null };
-    const result = await getStaffSessionTypesTool(4, undefined, undefined, new SpecValidatingClient(spec, page([row])));
+    const result = await readTypes(clientWith([row]).client);
     expect(result.sessionTypes[0]).toMatchObject({ prepTime: null, finishTime: null });
   });
 
   it('reads every page', async () => {
     const rows = Array.from({ length: 450 }, (_, index) => ({ ...HAIRCUT, Id: index + 1 }));
-    const result = await getStaffSessionTypesTool(4, undefined, undefined, new SpecValidatingClient(spec, page(rows)));
+    const result = await readTypes(clientWith(rows).client);
     expect(result.sessionTypes.map((row) => row.id)).toEqual(rows.map((row) => row.Id));
     expect(result.totalSessionTypes).toBe(450);
+  });
+
+  it("replaces Mindbody's All with the schedule type of each row's own program", async () => {
+    const { client } = clientWith(
+      [HAIRCUT, { ...HAIRCUT, Id: 10, ProgramId: 5 }],
+      [HAIR_PROGRAM, { Id: 5, Name: 'Yoga', ScheduleType: 'Class' }]
+    );
+    expect((await readTypes(client)).sessionTypes.map((row) => row.type)).toEqual(['Appointment', 'Class']);
+  });
+
+  it('keeps a specific type from Mindbody and does not read the programs', async () => {
+    const { client, requested } = clientWith([{ ...HAIRCUT, Type: 'Resource' }]);
+    expect((await readTypes(client)).sessionTypes[0].type).toBe('Resource');
+    expect(requested).not.toContain('/site/programs');
+  });
+
+  it('leaves the type out, not All, when the program is not listed', async () => {
+    const result = await readTypes(clientWith([HAIRCUT], []).client);
+    expect(result.sessionTypes[0]).toMatchObject({ id: 9, type: undefined });
+  });
+
+  it('still returns the session types when the programs cannot be read, and tries them again next time', async () => {
+    const { client } = clientWith([HAIRCUT]);
+    const cache = new SimpleCache();
+    const read = client.get;
+    client.get = (async (url: string, config?: object) => {
+      if (url === '/site/programs') throw new Error('programs are down');
+      return read(url as never, config as never);
+    }) as IMindbodyClient['get'];
+    expect((await readTypes(client, cache)).sessionTypes[0]).toMatchObject({ id: 9, timeLength: 45, type: undefined });
+
+    client.get = read;
+    expect((await readTypes(client, cache)).sessionTypes[0].type).toBe('Appointment');
+  });
+
+  it('reads the programs once for calls that share a cache', async () => {
+    const { client, requested } = clientWith([HAIRCUT]);
+    const cache = new SimpleCache();
+    await readTypes(client, cache);
+    await readTypes(client, cache);
+    expect(requested.filter((url) => url === '/site/programs')).toHaveLength(1);
   });
 
   it('returns an empty list when Mindbody has no rows', async () => {

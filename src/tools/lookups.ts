@@ -10,6 +10,7 @@ interface CatalogueRow {
   DisplayName?: unknown;
   FirstName?: unknown;
   LastName?: unknown;
+  ScheduleType?: unknown;
 }
 
 function idFromNumberOrNumericString(value: unknown): number | undefined {
@@ -32,7 +33,7 @@ function warnOnce(key: string, error: unknown): void {
   warned.add(key);
   console.error(
     `[lookups] GET ${key} failed (${errorMessage(error, 'unknown error')}); ` +
-      'names for that catalogue will be omitted from tool output.'
+      'fields looked up from that catalogue will be omitted from tool output.'
   );
 }
 
@@ -98,6 +99,24 @@ export async function locationNames(
     '/site/locations',
     async () => {
       const { items } = await fetchAllPages<CatalogueRow>(client, '/site/locations', {}, 'Locations');
+      return items;
+    },
+    true
+  );
+}
+
+export async function programScheduleTypes(
+  client: IMindbodyClient = mindbodyClient,
+  cache: SimpleCache = classCache
+): Promise<Map<number, string>> {
+  return buildIndex<CatalogueRow>(
+    cache,
+    'program-schedule-types',
+    undefined,
+    (row) => ({ id: idFromNumberOrNumericString(row?.Id), name: firstNonEmptyString(row?.ScheduleType) }),
+    '/site/programs',
+    async () => {
+      const { items } = await fetchAllPages<CatalogueRow>(client, '/site/programs', {}, 'Programs');
       return items;
     },
     true

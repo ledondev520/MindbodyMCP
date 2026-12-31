@@ -514,7 +514,7 @@ Get the session types one staff member is set up for, with that person's own app
 
 **Returns:** `{ staffId, sessionTypes, totalSessionTypes }`. Each session type has `id`, `name`, `type`, `timeLength`, `prepTime` and `finishTime` (minutes), `numDeducted`, `programId`, `category`, `categoryId`, `subcategory` and `subcategoryId`. `totalSessionTypes` counts the rows returned. `prepTime` and `finishTime` can be `null`.
 
-**There is no filter by type.** In a production check of one staff member every row had `type: "All"`, for appointment services too, so `type` does not tell appointments from classes (E-9 in [`mindbody-spec-discrepancies.md`](mindbody-spec-discrepancies.md)).
+**`type` comes from the program when Mindbody does not give one.** In a production check of one staff member Mindbody sent `Type: "All"` on every row, although all of them were appointments (E-9 in [`mindbody-spec-discrepancies.md`](mindbody-spec-discrepancies.md)). For those rows the tool returns the `ScheduleType` of the row's program, from `GET /site/programs` (cached for 60 minutes). A specific type from Mindbody is returned as sent. `type` is missing when the program is not listed or the programs cannot be read. There is no filter by type; use `programIds`.
 
 **Pay rates are left out.** Mindbody also sends `PayRateType` and `PayRateAmount`. The tool drops both, because they are one person's pay.
 

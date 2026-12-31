@@ -1,10 +1,12 @@
 import { fetchAllPages, mindbodyClient, type IMindbodyClient } from '../api/client.js';
+import { classCache, SimpleCache } from '../cache/index.js';
+import { programScheduleTypes } from './lookups.js';
 import type { GetStaffSessionTypesRequest, StaffSessionType } from '../types/mindbody.js';
 
 export interface StaffSessionTypeSummary {
   id: number;
   name: string;
-  type: string;
+  type?: string;
   timeLength?: number;
   prepTime?: number;
   finishTime?: number;
@@ -21,11 +23,21 @@ function assertStaffId(staffId: number): void {
   throw new Error('staffId is required and must be a positive whole number; find it with getStaff');
 }
 
-function summarise(row: StaffSessionType): StaffSessionTypeSummary {
+const UNSPECIFIC_TYPE = 'All';
+
+async function programTypesWhenNeeded(
+  rows: StaffSessionType[],
+  client: IMindbodyClient,
+  cache: SimpleCache
+): Promise<Map<number, string>> {
+  return rows.some((row) => row.Type === UNSPECIFIC_TYPE) ? programScheduleTypes(client, cache) : new Map();
+}
+
+function summarise(row: StaffSessionType, programTypes: Map<number, string>): StaffSessionTypeSummary {
   return {
     id: row.Id,
     name: row.Name,
-    type: row.Type,
+    type: row.Type === UNSPECIFIC_TYPE ? programTypes.get(row.ProgramId) : row.Type,
     timeLength: row.TimeLength,
     prepTime: row.PrepTime,
     finishTime: row.FinishTime,
@@ -42,7 +54,8 @@ export async function getStaffSessionTypesTool(
   staffId: number,
   programIds?: number[],
   onlineOnly: boolean = false,
-  client: IMindbodyClient = mindbodyClient
+  client: IMindbodyClient = mindbodyClient,
+  cache: SimpleCache = classCache
 ): Promise<{
   staffId: number;
   sessionTypes: StaffSessionTypeSummary[];
@@ -58,7 +71,8 @@ export async function getStaffSessionTypesTool(
     'StaffSessionTypes'
   );
 
-  const sessionTypes = items.map(summarise);
+  const programTypes = await programTypesWhenNeeded(items, client, cache);
+  const sessionTypes = items.map((row) => summarise(row, programTypes));
 
   return {
     staffId,
