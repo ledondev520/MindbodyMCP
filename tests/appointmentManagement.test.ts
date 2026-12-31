@@ -1041,33 +1041,28 @@ describe("updateAppointmentTool — test (dry run, issue #30)", () => {
   ) =>
     updateAppointmentTool(CLIENT, 1, undefined, opts.startDateTime, undefined, undefined, opts.notes, undefined, opts.applyPayment, undefined, undefined, opts.test as any, client, client.cache);
 
-  it("sends Test: true and labels the result a dry run that saved nothing", async () => {
-    const client = new RecordingClient([row(1)], echoed);
-    const result = await update(client, { notes: "new note", test: true });
-    expect(result.success).toBe(true);
-    expect(result.dryRun).toBe(true);
-    expect(client.posts).toHaveLength(1);
-    expect(client.posts[0].data).toEqual({ AppointmentId: 1, Notes: "new note", Test: true });
-    expect(result.message).toContain("Dry run");
-    expect(result.message).toContain("saved nothing");
-    expect(result.message).not.toMatch(/updated|successfully/i);
-    expect(result.appointment, "the echoed appointment is not presented as its new state").toBeUndefined();
+  it("D-18: refuses test: true for every kind of update, with no call at all", async () => {
+    for (const opts of [{ notes: "new note" }, { startDateTime: "2030-01-01T10:00:00" }, { applyPayment: true }]) {
+      const client = new RecordingClient([row(1)], echoed);
+      const result = await update(client, { ...opts, test: true });
+      expect(result.success).toBe(false);
+      expect(result.rejected[0].reason).toContain("Mindbody saves an appointment update even when it is marked as a test");
+      expect(client.callCount).toBe(0);
+    }
   });
 
-  it("omits Test when test is not given, and is not labelled a dry run", async () => {
+  it("omits Test when test is not given", async () => {
     const client = new RecordingClient([row(1)], echoed);
     const result = await update(client, { notes: "new note" });
     expect(result.success).toBe(true);
     expect("Test" in client.posts[0].data && client.posts[0].data.Test !== undefined).toBe(false);
-    expect(result.dryRun).toBeUndefined();
     expect(result.message).toBe("Appointment updated successfully");
   });
 
-  it("sends Test: false for test: false, never true", async () => {
+  it("applies the update without a Test field for test: false", async () => {
     const client = new RecordingClient([row(1)], echoed);
-    const result = await update(client, { notes: "new note", test: false });
-    expect(client.posts[0].data.Test).toBe(false);
-    expect(result.dryRun).toBeUndefined();
+    expect((await update(client, { notes: "new note", test: false })).success).toBe(true);
+    expect(client.posts[0].data).not.toHaveProperty("Test");
   });
 
   for (const bad of ["true", 1, 0, null, {}]) {
@@ -1077,54 +1072,10 @@ describe("updateAppointmentTool — test (dry run, issue #30)", () => {
       expect(result.success).toBe(false);
       expect(result.rejected[0].id).toBe(-1);
       expect(result.rejected[0].reason).toContain("is not a boolean");
-      expect(result.dryRun).toBeUndefined();
       expect(client.callCount).toBe(0);
     });
   }
 
-  it("refuses a dry run on another client's appointment, with no POST", async () => {
-    const client = new RecordingClient([row(1, { ClientId: "C-200" })], echoed);
-    const result = await update(client, { notes: "x", test: true });
-    expect(result.rejected).toEqual([{ id: 1, reason: "not found for this client" }]);
-    expect(result.dryRun).toBeUndefined();
-    expect(client.posts).toHaveLength(0);
-  });
-
-  it("refuses a dry run on a Cancelled appointment, with no POST", async () => {
-    const client = new RecordingClient([row(1, { Status: "Cancelled" })], echoed);
-    const result = await update(client, { notes: "x", test: true });
-    expect(result.success).toBe(false);
-    expect(result.rejected[0].reason).toContain("appointment status is Cancelled, which is final");
-    expect(client.posts).toHaveLength(0);
-  });
-
-  it("refuses a dry run of applyPayment with a reschedule, with no call at all", async () => {
-    const client = new RecordingClient([row(1)], echoed);
-    const result = await update(client, { startDateTime: "2030-01-01T10:00:00", applyPayment: true, test: true });
-    expect(result.success).toBe(false);
-    expect(result.rejected[0].reason).toContain("cannot be combined with a reschedule");
-    expect(client.callCount).toBe(0);
-  });
-
-  it("B153: refuses a dry run with sendEmail or applyPayment, with no call at all", async () => {
-    for (const [sendEmail, applyPayment, flag] of [[true, false, "sendEmail"], [false, true, "applyPayment"]] as const) {
-      const client = new RecordingClient([row(1)], echoed);
-      const result = await updateAppointmentTool(CLIENT, 1, undefined, undefined, undefined, undefined, "note", sendEmail, applyPayment, undefined, undefined, true, client, client.cache);
-      expect(result.success).toBe(false);
-      expect(result.rejected[0].reason).toContain(`test cannot be combined with ${flag}`);
-      expect(client.callCount).toBe(0);
-    }
-  });
-
-  it("returns a Mindbody refusal of a dry run as success: false, not a dry-run success", async () => {
-    const client = new RecordingClient([row(1)], () => {
-      throw new Error("Mindbody API Error: Test mode is not allowed for this endpoint (Code: 400)");
-    });
-    const result = await update(client, { notes: "x", test: true });
-    expect(result.success).toBe(false);
-    expect(result.dryRun).toBeUndefined();
-    expect(result.message).toContain("Test mode is not allowed");
-  });
 });
 
 describe("addAppointmentTool", () => {

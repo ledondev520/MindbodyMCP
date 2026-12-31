@@ -133,7 +133,7 @@ function wasLoudlySkipped(name: string): boolean {
 
 const ADD_APPOINTMENT_TEST = 'addAppointment books a slot that is then readable back';
 const SESSION_TYPE_CHANGE_TEST = 'updateAppointment changes an arrived appointment\'s session type and restores it (issue #29)';
-const DRY_RUN_TEST = 'updateAppointment test=true validates a notes change and leaves the appointment unchanged';
+const DRY_RUN_TEST = 'updateAppointment refuses test=true and leaves the appointment unchanged';
 
 const BOOKABLE_SESSION_TYPE_LIMIT = 15;
 const BOOKABLE_START_OFFSET_DAYS = 2;
@@ -1271,23 +1271,18 @@ describe('live tier — appointments', () => {
 
     const before = await readBackCreatedAppointment();
     const marker = `livee2e dry run ${Date.now()}`;
-    expect(before.notes, 'the read-back must carry the booking notes for the probe to mean anything')
+    expect(before.notes, 'the read-back must carry the booking notes for the check to mean anything')
       .toContain(RUN_TOKEN);
 
-    const dryRun = await callTool('updateAppointment', {
+    const refused = await callTool('updateAppointment', {
       clientId: createdClientId,
       appointmentId: createdAppointmentId,
       notes: marker,
       sendEmail: false,
       test: true,
     });
-    console.log(
-      `\n LIVE dry run: notes before "${before.notes}"; updateAppointment Test=true with notes "${marker}" ` +
-        `answered: ${JSON.stringify(dryRun)}\n`
-    );
-    expect(dryRun.rejected, `this server's own guards refused the dry run: ${dryRun.message}`).toEqual([]);
-    expect(dryRun.success, `Mindbody refused updateappointment with Test: true: ${dryRun.message}`).toBe(true);
-    expect(dryRun.dryRun).toBe(true);
+    expect(refused.success).toBe(false);
+    expect(refused.message).toContain('test is not available here');
 
     const after = await readBackCreatedAppointment();
     expect(after.notes, `Test: true COMMITTED: appointment ${createdAppointmentId} now has notes "${after.notes}"`)
@@ -1297,7 +1292,6 @@ describe('live tier — appointments', () => {
     expect(after.endDateTime).toBe(before.endDateTime);
     expect(after.staffId).toBe(before.staffId);
     expect(after.status).toBe(before.status);
-    console.log(` LIVE dry run: notes after "${after.notes}" — unchanged.\n`);
   });
 
   const DRY_RUN_CANCEL_TEST = 'cancelAppointments test: true validates a cancellation without saving it';

@@ -13,6 +13,7 @@ import { runWithBookingWritePermit, type BookingWriteKind } from './writePermit.
 const NO_EMAIL = false;
 const NO_PAYMENT = false;
 const NO_LATE_CANCEL = false;
+const UNCHECKED_UPDATE = ' Mindbody has not checked this change and may still refuse it when it is confirmed.';
 
 export interface BookingChangeResult {
   success: boolean;
@@ -89,10 +90,10 @@ export class BookingChanges {
 
   private async preview(caller: string, request: BookingRequest): Promise<BookingChangeResult> {
     const { request: chosen, state, preview } = await readBookingSnapshot(this.deps, request);
-    const check = await this.send('preview', chosen);
-    if (!check.success) {
-      const help = await missingResourceHelp(this.deps, chosen, failureText(check));
-      return refused(`Mindbody would not accept this change: ${failureText(check)}${help}`);
+    const checkedByMindbody = chosen.tool !== 'updateAppointment';
+    if (checkedByMindbody) {
+      const refusal = await this.dryRunRefusal(chosen);
+      if (refusal) return refusal;
     }
     return {
       success: true,
@@ -101,8 +102,15 @@ export class BookingChanges {
       confirmationCode: this.confirmations.issue(caller, requestFingerprint(request), state),
       message:
         'NOT SAVED YET. Show this preview to the person and ask them to agree. Only after they agree, call the same tool ' +
-        `with the same details and this confirmationCode, within ${CONFIRMATION_MINUTES} minutes. No email is sent and no payment is taken.`,
+        `with the same details and this confirmationCode, within ${CONFIRMATION_MINUTES} minutes. No email is sent and no payment is taken.${checkedByMindbody ? '' : UNCHECKED_UPDATE}`,
     };
+  }
+
+  private async dryRunRefusal(request: BookingRequest): Promise<BookingChangeResult | undefined> {
+    const check = await this.send('preview', request);
+    if (check.success) return undefined;
+    const help = await missingResourceHelp(this.deps, request, failureText(check));
+    return refused(`Mindbody would not accept this change: ${failureText(check)}${help}`);
   }
 
   private async confirm(caller: string, request: BookingRequest, code: string): Promise<BookingChangeResult> {
@@ -177,7 +185,7 @@ export class BookingChanges {
       const { clientId, appointmentId, staffId, startDateTime, endDateTime, notes, execute, sessionTypeId } = request;
       return updateAppointmentTool(
         clientId, appointmentId, staffId, startDateTime, endDateTime,
-        resourceIds, notes, NO_EMAIL, NO_PAYMENT, execute, sessionTypeId, test, client, cache
+        resourceIds, notes, NO_EMAIL, NO_PAYMENT, execute, sessionTypeId, undefined, client, cache
       );
     }
     return cancelAppointmentsTool(request.clientId, request.appointmentIds, NO_LATE_CANCEL, NO_EMAIL, test, client, cache);

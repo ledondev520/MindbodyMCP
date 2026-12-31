@@ -85,6 +85,9 @@ export async function startFakeBookingSite(initial: Row[] = [appointmentRow()]):
     if (path === '/appointment/addappointment' && needsResource(body.SessionTypeId) && !body.ResourceIds?.length) {
       return [400, { Error: { Code: 'InvalidResource', Message: 'Resource is required' } }];
     }
+    if (body.Test === true && path === '/appointment/updateappointment' && body.Execute !== 'cancel') {
+      return [200, { Appointment: applyWrite(appointments, path, body) }];
+    }
     if (body.Test === true) {
       return dryRunRefusal ? [400, { Error: { Code: 'InvalidParameter', Message: dryRunRefusal } }] : [200, { Appointment: {} }];
     }

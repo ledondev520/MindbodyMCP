@@ -368,7 +368,6 @@ describe('tools/list', () => {
       addContactLog: 'boolean',
       cancelAppointments: 'boolean',
       checkoutShoppingCart: 'boolean',
-      updateAppointment: 'boolean',
       updateClientService: 'boolean',
     });
   });
@@ -2924,7 +2923,7 @@ const WRITE_TOOL_CALLS: Record<string, Record<string, unknown>> = {
     startDateTime: '2099-01-01T10:00:00',
     test: true,
   },
-  updateAppointment: { clientId: STUB_FIXTURES.clientId, appointmentId: 1, notes: 'x', test: true },
+  updateAppointment: { clientId: STUB_FIXTURES.clientId, appointmentId: 1, notes: 'x' },
   cancelAppointments: { clientId: STUB_FIXTURES.clientId, appointmentIds: [1], test: true },
   cancelClientBooking: { clientId: STUB_FIXTURES.clientId, appointmentId: 1 },
   addClientToEnrollment: { clientId: STUB_FIXTURES.clientId, classScheduleId: 1, test: true },

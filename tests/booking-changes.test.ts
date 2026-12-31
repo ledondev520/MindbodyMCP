@@ -60,6 +60,13 @@ describe('booking write permit', () => {
     expect(await allowed('confirmed', add, { ...safe, Test: true })).toBe(false);
   });
 
+  it('D-18: never permits a dry run of an appointment edit, only of a cancellation', async () => {
+    for (const edit of [{ StartDateTime: 'x' }, { Notes: 'x' }, { SessionTypeId: 1 }, { Execute: 'confirm' }]) {
+      expect(await allowed('preview', update, { ...safe, ...edit, Test: true })).toBe(false);
+    }
+    expect(await allowed('preview', update, { SendEmail: false, Execute: 'cancel', Test: true })).toBe(true);
+  });
+
   it('refuses emails, payments (including the payment Mindbody applies by default), other actions and other endpoints', async () => {
     expect(await allowed('confirmed', add, { SendEmail: false })).toBe(false);
     expect(await allowed('confirmed', add, { ...safe, SendEmail: true })).toBe(false);
@@ -164,7 +171,10 @@ describe('booking changes against a fake Mindbody, on a read-only client', () =>
 
   it('moves an appointment after showing the old and new details', async () => {
     const move = { clientId: SITE_CLIENT, appointmentId: 501, startDateTime: '2099-03-11T15:00', staffId: 8, notes: 'private note' };
-    const { preview: shown, confirmationCode } = await preview('updateAppointment', move);
+    const { preview: shown, confirmationCode, message } = await preview('updateAppointment', move);
+    expect(site.writes).toEqual([]);
+    expect(site.appointments[0]).toMatchObject({ StaffId: 7, StartDateTime: '2099-03-10T10:00:00', Notes: 'fringe only' });
+    expect(message).toContain('Mindbody has not checked this change');
     expect(shown).toMatchObject({
       now: { staff: 'Ada Stylist', startDateTime: '2099-03-10T10:00:00', notes: 'fringe only' },
       changes: { staff: 'Bea Stylist', startDateTime: '2099-03-11T15:00:00', notes: 'private note' },
@@ -291,7 +301,7 @@ describe('booking changes against a fake Mindbody, on a read-only client', () =>
     const move = { clientId: SITE_CLIENT, appointmentId: 501, startDateTime: '2099-03-11T15:00', staffId: 8 };
     const { preview: shown } = await preview('updateAppointment', move);
     expect(shown).toMatchObject({ resourceWarning: expect.any(String), resourceReminder: expect.any(String) });
-    expect(site.writes.at(-1)!.body).not.toHaveProperty('ResourceIds');
+    expect(shown!.changes).toMatchObject({ resource: undefined });
   });
 
   it('matches a chair to a stylist by whole words, and only when exactly one matches', () => {
@@ -305,19 +315,19 @@ describe('booking changes against a fake Mindbody, on a read-only client', () =>
     const move = { clientId: SITE_CLIENT, appointmentId: 501, startDateTime: '2099-03-11T15:00' };
     const { preview: shown } = await preview('updateAppointment', move);
     expect(shown).toMatchObject({ now: { resource: 'Chair 8' }, resourceAlreadyBookedThatDay: [] });
-    expect(site.writes.at(-1)!.body).not.toHaveProperty('ResourceIds');
+    expect(shown!.changes).toMatchObject({ resource: undefined });
     site.appointments.push(appointmentRow({
       Id: 777, ClientId: 'C-2', StartDateTime: '2099-03-11T15:30:00', EndDateTime: '2099-03-11T16:30:00',
     }));
     expect((await changes.handle(EDITOR, 'updateAppointment', move)).message).toContain('Chair 8 is already booked');
-    await preview('updateAppointment', { ...move, resourceId: 21 });
-    expect(site.writes.at(-1)!.body.ResourceIds).toEqual([21]);
+    const named = await preview('updateAppointment', { ...move, resourceId: 21 });
+    await changes.handle(EDITOR, 'updateAppointment', { ...move, resourceId: 21, confirmationCode: named.confirmationCode });
+    expect(site.writes.map(({ body }) => body.ResourceIds)).toEqual([[21]]);
   });
 
   it("switches to the new stylist's chair, or says the old one stays when there is none", async () => {
     const { preview: toBea } = await preview('updateAppointment', { clientId: SITE_CLIENT, appointmentId: 501, staffId: 8 });
     expect(toBea).toMatchObject({ changes: { staff: 'Bea Stylist', resource: 'Chair 9 ( Bea Stylist/Cy)' } });
-    expect(site.writes.at(-1)!.body.ResourceIds).toEqual([21]);
     site.appointments[0].StaffId = 8;
     const { preview: toAda } = await preview('updateAppointment', { clientId: SITE_CLIENT, appointmentId: 501, staffId: 7 });
     expect(toAda!.resourceReminder).toContain('chair or room stays');

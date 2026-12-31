@@ -1143,8 +1143,7 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
           `unconfirm included), no payment, no reschedule and no session type change (notes, staff and resources ` +
           `are still fine); booked, confirmed, requested and arrived ones accept every update; ` +
           `execute complete needs the appointment to have started, in the site's timezone. applyPayment may not be ` +
-          `combined with a reschedule. test: true is a dry run: the same guards run, Mindbody validates the ` +
-          `update and nothing is saved (result has dryRun: true). success: true with no appointment and no dryRun ` +
+          `combined with a reschedule. There is no dry run. success: true with no appointment ` +
           `means Mindbody sent no appointment details: look it up with getStaffAppointments before repeating the ` +
           `update, which may already be applied. Does not cancel: use cancelAppointments.`,
         inputSchema: {
@@ -1178,13 +1177,6 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
               description:
                 "Apply a current applicable client service from the client's account. Refused alongside a " +
                 'reschedule, and on a Completed or NoShow appointment.',
-            },
-            test: {
-              type: 'boolean',
-              description:
-                'Dry run (default false): sent as Test. Every guard still runs, so a dry run is refused wherever ' +
-                'a real call would be. Refused with sendEmail or applyPayment. Mindbody validates the update and saves nothing; the result carries ' +
-                'dryRun: true and no appointment. Repeat without test to apply it.',
             },
           },
           required: ['clientId', 'appointmentId'],

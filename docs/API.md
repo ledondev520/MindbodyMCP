@@ -155,7 +155,6 @@ Ownership, status and timing are verified before anything is written, and none o
 | `execute` | string | No | One of `confirm`, `unconfirm`, `arrive`, `unarrive`, `complete`. `cancel` and `latecancel` are refused client-side with no API call. `complete` additionally requires the appointment to have started. | - |
 | `sendEmail` | boolean | No | Send email | - |
 | `applyPayment` | boolean | No | Apply a current applicable client service from that client's account. Refused alongside a reschedule, and on a `Completed` or `NoShow` appointment. | - |
-| `test` | boolean | No | Dry run, sent as `Test`. Every guard still runs. Mindbody validates the update and saves nothing; the result has `dryRun: true` and no `appointment`. See "Dry run". A non-boolean is refused before any request. | `false` (`Test` omitted) |
 
 #### Guards
 
@@ -197,7 +196,6 @@ interface UpdateAppointmentResponse {
     sessionTypeId?: number; // as Mindbody returns it after the update
   };
   message: string;
-  dryRun?: true; // only on a successful test call; appointment is then absent
 }
 ```
 
@@ -205,11 +203,11 @@ If a 200 has no appointment details (`Appointment` is missing, `null`, or has no
 
 #### Dry run
 
-`test: true` sends the same request with `Test: true`. `UpdateAppointmentRequest` documents it as "validated, but no new appointment data is added". The guards are unchanged, so a dry run is refused wherever a real call would be. It is also refused with `sendEmail` or `applyPayment`. A refused dry run sends no POST. A successful dry run returns `success: true`, `dryRun: true`, no `appointment`, and a message that says nothing was saved. A Mindbody refusal is `success: false` with no `dryRun`.
+`updateAppointment` has none. `UpdateAppointmentRequest` documents `Test` as "validated, but no new appointment data is added", but on production Mindbody saved moves, a notes change and a service change sent with `Test: true` (D-18). The tool refuses `test: true` before any request and never sends `Test`.
 
-The spec is not proof: `POST /client/addclient` on `-99` refuses `Test: true` outright. The live tier probes this endpoint (`updateAppointment test=true validates a notes change and leaves the appointment unchanged`): it sends a dry run that would change the notes, then re-reads the appointment and requires the original notes, times, staff and status. **Observed on `-99` on 2026-11-16:** Mindbody accepted the dry run and the re-read showed the original notes unchanged.
+The spec is not proof, and neither is the sandbox: on `-99` a notes change with `Test: true` was not saved on 2026-11-16. `POST /client/addclient` refuses `Test: true` outright.
 
-`addAppointment`, `cancelAppointments` and `addClientToClass` take the same `test` argument with the same result contract: every guard still runs, `Test: true` is sent only when `test === true`, and a successful dry run returns `success: true`, `dryRun: true`, no created id and a message saying nothing was saved. `addAppointment` and `updateAppointment` refuse `test: true` with `sendEmail` or `applyPayment`; `cancelAppointments` refuses it with `sendEmail` or `lateCancel`, because those would email a client or forfeit a service if the flag were ignored. A dry-run booking leaves the class cache untouched.
+`addAppointment`, `cancelAppointments` and `addClientToClass` take a `test` argument: every guard still runs, `Test: true` is sent only when `test === true`, and a successful dry run returns `success: true`, `dryRun: true`, no created id and a message saying nothing was saved. `addAppointment` refuses `test: true` with `sendEmail` or `applyPayment`; `cancelAppointments` refuses it with `sendEmail` or `lateCancel`, because those would email a client or forfeit a service if the flag were ignored. A dry-run booking leaves the class cache untouched.
 
 **Write flags must be booleans.** The MCP SDK does not check arguments against a tool's schema, so a `"true"` or `1` can arrive. Every write tool refuses a present but non-boolean `test`, `sendEmail`, `sendAccountEmails`, `replaceExistingNotes`, `lateCancel`, `applyPayment`, `requirePayment`, `waitlist`, `inStore`, `staffRequested` or `useAccountCredit` that it accepts, `null` included, before any request, naming the flag (`test "true" is not a boolean`). It never reads such a value as true or false. This covers `checkoutShoppingCart`, `purchaseContract`, `addClientToClass`, `removeClientFromClass`, `addClient`, `updateClient`, `addAppointment`, `updateAppointment`, `cancelAppointments`, `cancelClientBooking`, `addClientToEnrollment`, `cancelEnrollmentVisits` and `updateClientService`.
 
@@ -1073,6 +1071,7 @@ names the section quoted in the last column.
 | `POST /appointment/updateappointment` with `Execute: cancel` or `latecancel` | The response `Appointment.Status` and `StartDateTime` describe the cancelled appointment. | On a successful `cancel`, `-99` echoes `Status: "NoShow"` and a year-1 `StartDateTime`; `latecancel` echoes the correct `LateCancelled` but the same year-1 `StartDateTime` and `EndDateTime`. The appointment is genuinely gone from later reads (D-4). | `cancelAppointments` reports the outcome it requested (`Cancelled` or `LateCancelled`) and the start time from the row its guards verified; it ignores those two echoed fields. `cancelClientBooking` inherits the corrected result in `receipt.toolResult`. | D-14 |
 | `GET /client/clientcompleteinfo` and `POST /client/updateclientservice` | A purchased service's `ExpirationDate` is "expressed as UTC". | Returns the same offset-free midnight that was sent: a calendar date, with no conversion. Seen on production. | Sends and compares the calendar day and converts nothing. | D-16 |
 | `GET /client/clients` and `GET /client/clientcompleteinfo` | `ClientRelationships` "does not include all of the relationships assigned to the client, only the ones passed in the request." | Returns the relationships of a client requested alone. Seen on production. | The `getClients` and `getClientCompleteInfo` descriptions say that related clients need not be requested together. Descriptions that followed the spec told callers to disregard a single client's list and `getClientCompleteInfo`, and to request guessed relatives together, so a caller could report a recorded relationship as unknown. | D-17 |
+| `POST /appointment/updateappointment` | `Test: true` means "validated, but no new appointment data is added". | An edit with `Test: true` is saved: moves, `Notes` and `SessionTypeId`. `Execute: cancel` with `Test: true` saves nothing. Seen on production. | `updateAppointment` refuses `test: true` and never sends `Test`; the booking-change preview of an edit sends nothing. `cancelAppointments` keeps its dry run. | D-18 |
 
 ### Rules for a deviation
 

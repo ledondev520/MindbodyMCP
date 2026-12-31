@@ -610,7 +610,9 @@ Each row's `clientServiceId` is the purchased service that pays for the appointm
 ### Booking changes on a remote read-only server
 When `MCP_BOOKING_EDITORS` names the caller (see [Configuration](CONFIGURATION.md#booking-changes-for-named-people)), `addAppointment`, `updateAppointment` and `cancelAppointments` are listed for that person in a narrower form. Other callers do not see them and are refused.
 
-**Two calls.** Without `confirmationCode`, the tool reads the client, service, staff member, location and the client's other appointments that day, sends Mindbody a dry run (`Test: true`), and returns `{ success, saved: false, preview, confirmationCode, message }`. With the same details and that code, it reads everything again and makes the change. A code works once, for five minutes, for the same caller and the same details. If the appointments shown have changed since, the change is refused. The code proves a preview was made, not that a person agreed: keep the chat app's own approval prompt on.
+**Two calls.** Without `confirmationCode`, the tool reads the client, service, staff member, location and the client's other appointments that day, sends Mindbody a dry run (`Test: true`) for a new booking or a cancellation, and returns `{ success, saved: false, preview, confirmationCode, message }`. With the same details and that code, it reads everything again and makes the change. A code works once, for five minutes, for the same caller and the same details. If the appointments shown have changed since, the change is refused. The code proves a preview was made, not that a person agreed: keep the chat app's own approval prompt on.
+
+**No dry run for `updateAppointment`.** Mindbody saves an edit even with `Test: true` (D-18), so its preview sends nothing and rests on this server's own checks. The message says that Mindbody may still refuse the change when it is confirmed.
 
 **Accepted.** `addAppointment`: `clientId`, `staffId`, `locationId`, `sessionTypeId`, `startDateTime`, `resourceId`, `notes`. `updateAppointment`: `clientId`, `appointmentId`, `staffId`, `sessionTypeId`, `startDateTime`, `endDateTime`, `resourceId`, `notes`, and `execute` with `confirm` or `unconfirm`. `cancelAppointments`: `clientId`, `appointmentIds`, always as a normal cancellation even inside a late-cancel window. Any other argument is refused, `sendEmail`, `applyPayment`, `lateCancel` and `test` included. Emails and payments are always sent as `false`; Mindbody would otherwise apply a payment to a new appointment by default.
 
@@ -649,7 +651,7 @@ Update an existing appointment: reschedule, change staff, session type or notes,
 - `execute` (optional): Status action: `confirm`, `unconfirm`, `arrive`, `unarrive` or `complete`. `cancel` and `latecancel` are refused with no API call.
 - `sendEmail` (optional): Send email
 - `applyPayment` (optional): Apply a current applicable client service from that client's account
-- `test` (optional, default false): Dry run, sent as `Test: true`. Every guard below still runs, so a dry run is refused wherever a real call would be, with no POST. Refused with `sendEmail` or `applyPayment`. A successful dry run returns `dryRun: true`, no `appointment`, and a message saying nothing was saved. A non-boolean is refused before any request. Verified on `-99` (2026-11-16): a dry run of a notes change left the notes unchanged on re-read.
+- `test` is not accepted: `test: true` is refused before any request, because Mindbody saves the update anyway (D-18).
 
 **Guards.** All are checked before any write, and none can be skipped by omitting an argument:
 - `clientId` must be a non-empty string and `appointmentId` a positive integer.

@@ -372,7 +372,6 @@ export interface UpdateAppointmentResult {
   };
   rejected: Array<{ id: number; reason: string }>;
   message: string;
-  dryRun?: true;
 }
 
 function updateRefusal(id: number, reason: string): UpdateAppointmentResult {
@@ -447,6 +446,9 @@ function sessionTypeIdRefusal(sessionTypeId?: number): UpdateAppointmentResult |
   return null;
 }
 
+const UPDATE_HAS_NO_DRY_RUN =
+  'test is not available here: Mindbody saves an appointment update even when it is marked as a test, so nothing was sent';
+
 function updateOptionRefusal(
   applyPayment: boolean | undefined,
   reschedule: boolean,
@@ -462,8 +464,7 @@ function updateOptionRefusal(
       'applyPayment cannot be combined with a reschedule; move the appointment first, then apply the payment in a second call'
     );
   }
-  const dryRunRefusal = dryRunOptionRefusal(test, sendEmail, applyPayment);
-  if (dryRunRefusal) return updateRefusal(-1, dryRunRefusal);
+  if (test === true) return updateRefusal(-1, UPDATE_HAS_NO_DRY_RUN);
   const sessionRefusal = sessionTypeIdRefusal(sessionTypeId);
   if (sessionRefusal) return sessionRefusal;
   return null;
@@ -568,17 +569,7 @@ export async function updateAppointmentTool(
       Execute: execute,
       SendEmail: sendEmail,
       ApplyPayment: applyPayment,
-      Test: test,
     });
-
-    if (test === true) {
-      return {
-        success: true,
-        dryRun: true,
-        rejected: [],
-        message: 'Dry run: Mindbody validated the update and saved nothing. Repeat the call without test to apply it.',
-      };
-    }
 
     return updateResult(response);
   } catch (error: unknown) {

@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - `getSessionTypePricingOptions` suggested `stylist` instead of `senior` for a service named "Snr. Stylist".
 
+### Removed
+- `updateAppointment` no longer has a dry run. On production Mindbody saved updates sent with `Test: true` (D-18), so `test: true` is now refused before any request.
+
 ## [3.1.0] - 2026-12-31
 
 ### Added
