@@ -494,13 +494,13 @@ Get the session types one staff member is set up for, with that person's own app
 - `programIds` (optional): Filter by programs, with IDs from `getPrograms`. This is the way to narrow the list to one kind of service
 - `onlineOnly` (optional, default false): Only session types that can be booked online
 
-**Returns:** `{ staffId, sessionTypes, totalSessionTypes, note? }`. Each session type has `id`, `name`, `type`, `timeLength`, `prepTime` and `finishTime` (minutes), `numDeducted`, `programId`, `category`, `categoryId`, `subcategory` and `subcategoryId`. `totalSessionTypes` counts the rows returned. `prepTime` and `finishTime` can be `null`.
+**Returns:** `{ staffId, sessionTypes, totalSessionTypes }`. Each session type has `id`, `name`, `type`, `timeLength`, `prepTime` and `finishTime` (minutes), `numDeducted`, `programId`, `category`, `categoryId`, `subcategory` and `subcategoryId`. `totalSessionTypes` counts the rows returned. `prepTime` and `finishTime` can be `null`.
 
 **There is no filter by type.** In a production check of one staff member every row had `type: "All"`, for appointment services too, so `type` does not tell appointments from classes (E-9 in [`mindbody-spec-discrepancies.md`](mindbody-spec-discrepancies.md)).
 
 **Pay rates are left out.** Mindbody also sends `PayRateType` and `PayRateAmount`. The tool drops both, because they are one person's pay.
 
-**Permission.** The spec requires a signed-in Mindbody user with the `ManageStaffPayRates` permission. When Mindbody answers 401 or 403, the error names that permission and quotes Mindbody's message when there is one. How Mindbody answers a user without the permission has not been observed. In case it answers with an empty list, a result with no rows from Mindbody carries a `note` saying the permission may be missing.
+**Permission.** The signed-in Mindbody user needs the `ManageStaffPayRates` permission. Without it the call fails with Mindbody's own message, `User needs to have ManageStaffPayRates permission. (Code: DeniedAccess)`. On production this came as HTTP 400, not an empty list (E-9).
 
 ### `getStaff`
 Get all staff members.

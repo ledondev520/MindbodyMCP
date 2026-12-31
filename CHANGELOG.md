@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- `getStaffSessionTypes` (#250) lists the session types one staff member is set up for, with that person's own length, prep and finish times. It needs a Mindbody user with the `ManageStaffPayRates` permission and says so when refused. Pay rates are never returned.
+- `getStaffSessionTypes` (#250) lists the session types one staff member is set up for, with that person's own length, prep and finish times. It needs a Mindbody user with the `ManageStaffPayRates` permission. Pay rates are never returned.
 - `getClients` and `getClientCompleteInfo` return `notes`, `yellowAlert`, `redAlert` and `clientRelationships` on the client (#251). Notes and alerts that hold only whitespace are left out. Relationships come back for a client looked up alone, although the spec says otherwise (D-17).
 
 ## [3.0.0] - 2026-12-29

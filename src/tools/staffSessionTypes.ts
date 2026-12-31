@@ -1,5 +1,4 @@
 import { fetchAllPages, mindbodyClient, type IMindbodyClient } from '../api/client.js';
-import { RefusedRequestError } from '../api/refusedRequestError.js';
 import type { GetStaffSessionTypesRequest, StaffSessionType } from '../types/mindbody.js';
 
 export interface StaffSessionTypeSummary {
@@ -17,23 +16,9 @@ export interface StaffSessionTypeSummary {
   subcategoryId?: number;
 }
 
-const EMPTY_RESULT_NOTE =
-  'Mindbody returned no session types for this staff member. Either none match, or the signed-in Mindbody user ' +
-  'lacks the ManageStaffPayRates permission this endpoint needs. Check both before concluding that none are assigned.';
-
 function assertStaffId(staffId: number): void {
   if (Number.isSafeInteger(staffId) && staffId > 0) return;
   throw new Error('staffId is required and must be a positive whole number; find it with getStaff');
-}
-
-function explainRefusal(error: unknown): unknown {
-  if (!(error instanceof RefusedRequestError)) return error;
-  return new Error(
-    `Mindbody refused to list this staff member's session types (HTTP ${error.status}). The endpoint needs a signed-in ` +
-      `Mindbody user with the ManageStaffPayRates permission. Ask a Mindbody administrator to check that ` +
-      `permission for that user, then try again. Details: ${error.message}`,
-    { cause: error }
-  );
 }
 
 function summarise(row: StaffSessionType): StaffSessionTypeSummary {
@@ -62,7 +47,6 @@ export async function getStaffSessionTypesTool(
   staffId: number;
   sessionTypes: StaffSessionTypeSummary[];
   totalSessionTypes: number;
-  note?: string;
 }> {
   assertStaffId(staffId);
 
@@ -72,9 +56,7 @@ export async function getStaffSessionTypesTool(
     '/staff/sessiontypes',
     { ...request },
     'StaffSessionTypes'
-  ).catch((error: unknown) => {
-    throw explainRefusal(error);
-  });
+  );
 
   const sessionTypes = items.map(summarise);
 
@@ -82,6 +64,5 @@ export async function getStaffSessionTypesTool(
     staffId,
     sessionTypes,
     totalSessionTypes: sessionTypes.length,
-    ...(sessionTypes.length === 0 ? { note: EMPTY_RESULT_NOTE } : {}),
   };
 }

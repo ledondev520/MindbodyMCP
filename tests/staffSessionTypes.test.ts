@@ -71,10 +71,9 @@ describe('getStaffSessionTypesTool', () => {
     expect(result.totalSessionTypes).toBe(450);
   });
 
-  it('an empty answer names the permission instead of passing for proof that nothing is assigned', async () => {
+  it('returns an empty list when Mindbody has no rows', async () => {
     const result = await getStaffSessionTypesTool(4, undefined, undefined, new SpecValidatingClient(spec, page([])));
-    expect(result.totalSessionTypes).toBe(0);
-    expect(result.note).toContain('ManageStaffPayRates');
+    expect(result).toEqual({ staffId: 4, sessionTypes: [], totalSessionTypes: 0 });
   });
 
   it('refuses a missing or invalid staffId before any request', async () => {
@@ -112,25 +111,12 @@ describe('getStaffSessionTypesTool over a real MindbodyApiClient', () => {
       (error: Error) => error.message
     );
 
-  for (const status of [401, 403]) {
-    it(`a ${status} names the ManageStaffPayRates permission and keeps Mindbody's answer`, async () => {
-      const refusal = { Error: { Message: 'Staff member lacks access', Code: 'DeniedAccess' } };
-      const message = await messageOf(clientAnswering(() => Response.json(refusal, { status })));
-      expect(message).toContain(`HTTP ${status}`);
-      expect(message).toContain('ManageStaffPayRates');
-      expect(message).toContain('Staff member lacks access (Code: DeniedAccess)');
-    });
-  }
-
-  it('a refusal without a Mindbody error body names the permission too', async () => {
-    const message = await messageOf(clientAnswering(() => new Response('', { status: 403, statusText: 'Forbidden' })));
-    expect(message).toContain('ManageStaffPayRates');
-  });
-
-  it('other failures are not blamed on the permission', async () => {
-    const invalid = { Error: { Message: 'Bad staff', Code: 'InvalidParameter' } };
-    expect(await messageOf(clientAnswering(() => Response.json(invalid, { status: 400 })))).toBe(
-      'Mindbody API Error: Bad staff (Code: InvalidParameter)'
+  it("passes on Mindbody's refusal of a user without ManageStaffPayRates, sent as a 400", async () => {
+    const refusal = {
+      Error: { Message: 'User needs to have ManageStaffPayRates permission.', Code: 'DeniedAccess', ReasonCode: null },
+    };
+    expect(await messageOf(clientAnswering(() => Response.json(refusal, { status: 400 })))).toBe(
+      'Mindbody API Error: User needs to have ManageStaffPayRates permission. (Code: DeniedAccess)'
     );
   });
 
