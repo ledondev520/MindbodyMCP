@@ -129,6 +129,7 @@ describe("tool classification", () => {
         "deleteContactLog",
         "updateClientService",
         "updatePricingOption",
+        "assignStaffSessionType",
       ].sort()
     );
     expect(toolAnnotations("checkoutShoppingCart")).toEqual({ readOnlyHint: false, destructiveHint: true });

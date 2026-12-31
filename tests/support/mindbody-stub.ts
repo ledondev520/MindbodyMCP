@@ -873,6 +873,7 @@ export class MindbodyStub {
   private readonly contactLogs: Array<Record<string, unknown>> = CONTACT_LOG_FIXTURES.logs.map((log) => ({ ...log }));
   private readonly notesByClientId = new Map<string, string>();
   private readonly pricingOption: Record<string, unknown> = { ...STUB_FIXTURES.service };
+  private readonly staffSessionTypes = [{ ...STUB_FIXTURES.staffSessionType, Active: true }];
   private readonly clientServices = STUB_FIXTURES.clientCompleteInfo.ClientServices.map((service) => ({ ...service }));
   private nextContactLogId: number = Math.max(...CONTACT_LOG_FIXTURES.logs.map((log) => Number(log.Id))) + 1;
 
@@ -1299,8 +1300,23 @@ export class MindbodyStub {
     });
 
     this.route('GET', '/staff/sessiontypes', (request) =>
-      listResponse('StaffSessionTypes', [STUB_FIXTURES.staffSessionType], request.query)
+      listResponse(
+        'StaffSessionTypes',
+        this.staffSessionTypes.filter((row) => row.Active).map(({ Active: _active, ...row }) => row),
+        request.query
+      )
     );
+
+    this.route('POST', '/staff/assignsessiontype', (request) => {
+      const { StaffId, SessionTypeId, ...changes } = (request.body ?? {}) as Record<string, any>;
+      const stored = this.staffSessionTypes.find((row) => row.StaffId === StaffId && row.Id === SessionTypeId);
+      if (!stored) {
+        return { status: 400, body: { Error: { Code: 'InvalidParameter', Message: 'Assignment was not found' } } };
+      }
+      Object.assign(stored, changes);
+      const { Active, TimeLength, PrepTime, FinishTime, PayRateType, PayRateAmount } = stored;
+      return { status: 200, body: { StaffId, SessionTypeId, Active, TimeLength, PrepTime, FinishTime, PayRateType, PayRateAmount } };
+    });
 
     this.route('GET', '/site/sessiontypes', (request) =>
       listResponse('SessionTypes', [STUB_FIXTURES.sessionType], request.query)

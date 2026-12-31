@@ -302,9 +302,9 @@ Get available services (class packages, memberships).
 ### `updatePricingOption`
 Change one pricing option's name, price, online price, sell-online setting or discontinued setting (`POST /pricingoption/updatepricingoption`). Write tool: hidden from `tools/list` and refused on `tools/call` in read-only mode, before any request. `MCP_BOOKING_EDITORS` does not grant access to it.
 
-A price change affects every later sale from the moment it saves, and every service linked to the option shares it. The endpoint has no `Test` field, so there is no dry run.
+Treat a price change as affecting every later sale as soon as it saves, for every service linked to the option. This is a precaution: no change has been observed yet. The endpoint has no `Test` field, so there is no dry run.
 
-**Mindbody refused every live call (E-11):** on production it answered `DeniedAccess`, "This method belongs to a restricted domain", to both the shared source login and the owner's own sign-in, so the integration probably needs Mindbody to grant access before this tool can change anything. No effect of the endpoint has been observed. In particular, it is not known what it does to existing contracts, contract templates and autopays that use the option. The tool does not ask for them to be updated.
+**Mindbody refused every live call (E-13):** on production it answered `DeniedAccess`, "This method belongs to a restricted domain", to both the shared source login and the owner's own sign-in, so the integration probably needs Mindbody to grant access before this tool can change anything. No effect of the endpoint has been observed. In particular, it is not known what it does to existing contracts, contract templates and autopays that use the option. The tool does not ask for them to be updated.
 
 **Parameters:**
 - `pricingOptionId` (required): `services[].id` from `getServices`
@@ -319,7 +319,7 @@ Give at least one field to change. Only the fields given are sent, with the `Pro
 
 **Returns:** `{ success, accepted, unchanged, pricingOptionId, productId, pricingOptionName, before, after, otherChanges, warning, message }`. `productId` is the `ProductId` Mindbody listed for the option, which the update is sent with. `before` and `after` hold only the requested fields. The option is read again after the POST, and `success` is true only when that read shows the requested values and every other field as it was. `otherChanges` lists other fields that moved, as `{ field, before, after }` with Mindbody's field names, and `not returned by Mindbody` where a read left the field out; on a site with tax-inclusive prices, `TaxIncluded` may follow a new price and is still reported this way. `warning` says when the price and online price were the same and now differ. `unchanged: true` means the option already had these values and no update was sent.
 
-`accepted: true` with `success: false` means Mindbody took the request but the second read failed, no longer lists the option, or is not as expected. Both reads ask for discontinued options, and one discontinued in the web admin was still listed (E-11). If one does disappear after `discontinued: true` the message says that may be expected. A 5xx or lost response is never retried, and the message says the outcome is unknown and how to check it. `getServices` leaves out discontinued options and does not show `sellOnline`, so check those two in the Mindbody web admin.
+`accepted: true` with `success: false` means Mindbody took the request but the second read failed, no longer lists the option, or is not as expected. Both reads ask for discontinued options, and one discontinued in the web admin was still listed (E-13). If one does disappear after `discontinued: true` the message says that may be expected. A 5xx or lost response is never retried, and the message says the outcome is unknown and how to check it. `getServices` leaves out discontinued options and does not show `sellOnline`, so check those two in the Mindbody web admin.
 
 ### `resolveCheckoutService`
 Pick the single-visit service that a staff member's charging level books for a session type, from the local [pricing map](API.md#pricing-map-checkout-service-by-stylist-title), and check it against the live catalogue.
@@ -543,6 +543,42 @@ Get the session types one staff member is set up for, with that person's own app
 
 **Permission.** The signed-in Mindbody user needs the `ManageStaffPayRates` permission. Without it the call fails with Mindbody's own message, `User needs to have ManageStaffPayRates permission. (Code: DeniedAccess)`. On production this came as HTTP 400, not an empty list (E-9).
 
+### `assignStaffSessionType`
+Assign one staff member to one appointment service, change their times for it, or remove the assignment (`POST /staff/assignsessiontype`). One staff member and one service per call. Write tool: hidden from `tools/list` and refused on `tools/call` in read-only mode, before any request. `MCP_BOOKING_EDITORS` does not grant access to it.
+
+**Checked on production with a test staff profile (E-12 in [`mindbody-spec-discrepancies.md`](mindbody-spec-discrepancies.md)):** assigning, changing one time, a time of `0`, removing and assigning again. There is no dry run, because the endpoint has no `Test` field.
+
+**Assigning someone decides what they are paid for that service.** The tool has no pay parameters, sends no pay fields and never returns pay.
+- **A new assignment needs its pay rate set in Mindbody.** On the test profile, which had no other assignments, it started with no pay. The spec says it takes the staff member's default pay rate; that profile's default was not compared.
+- Changing one time on an active assignment kept its pay rate and its other times.
+- **Assigning a removed service again brought back its old pay rate and its old times.** Check the rate, and send the times if the old ones are wrong.
+
+When a request to assign a service that was not on the active list may have been applied, `payWarning` says to check and set the pay rate in Mindbody.
+
+**Parameters:**
+- `staffId` (required): One staff ID, from `getStaff`
+- `sessionTypeId` (required): From `getSessionTypes`. It must be an appointment
+- `active` (required): `true` assigns the service or updates its times. `false` removes the assignment
+- `timeLength`, `prepTime`, `finishTime` (optional): Whole minutes, 0 or more. A time left out is not sent, and `0` is sent as `0`. Not allowed with `active: false`
+
+**Refused with no POST:** any other argument, including a pay field; an ID or time that is not a valid whole number; times with a removal; a session type that is not on the site or is not an appointment; and a failed lookup, which is reported as "could not be checked". When Mindbody gives a session type's `Type` as `All`, the `ScheduleType` of its program decides.
+
+**Returns:** `{ success, outcome, staffId, sessionTypeId, sessionTypeName, wasActiveBefore, before, after, payWarning, message }`. `before` and `after` are `{ timeLength, prepTime, finishTime }`, and a missing one means the assignment was not on the active list, but only if that read succeeded: `after` is also missing when the read-back failed or the outcome is `unknown`, and neither is given when a check failed before the write.
+
+| `outcome` | `success` | Meaning |
+|---|---|---|
+| `changed` | true | Saved, and a fresh read matches |
+| `unchanged` | true | Already as requested, so no write was sent |
+| `refused` | false | Nothing was changed: the tool or Mindbody refused it |
+| `unconfirmed` | false | Mindbody accepted it, but the read-back failed or differs, or Mindbody answered for a different staff member or service. An answer without a list, or with rows that cannot be matched to an ID or belong to someone else, counts as a failed read |
+| `unknown` | false | A 5xx or a lost response. Never retried. Check with `getStaffSessionTypes` |
+
+A time that was left out must stay as it was on an existing assignment; if it moved, the result is `unconfirmed`. A new assignment made without times read back as `null` for all three. Mindbody stores `0` separately, so the two count as different, although the web admin shows both as `0`. Which length Mindbody books when `timeLength` is `null` is not known. If a `0` ever reads back as `null`, the result is `unconfirmed`.
+
+**Error text.** Details from Mindbody are left out when they contain a number or a pay word, because they could show someone's pay. An unknown staff ID is reported as such.
+
+**Permission.** The signed-in Mindbody user needs `ManageStaffPayRates`. Without it nothing is written, and the message names the permission. For a staff member who is not set up to take appointments, Mindbody refused both a new service and a previously removed one with `Staff must be able to do appointments`. Changing a service that is still active for such a person was not tried.
+
 ### `getStaff`
 Get all staff members.
 
@@ -596,11 +632,15 @@ Each row's `clientServiceId` is the purchased service that pays for the appointm
 ### Booking changes on a remote read-only server
 When `MCP_BOOKING_EDITORS` names the caller (see [Configuration](CONFIGURATION.md#booking-changes-for-named-people)), `addAppointment`, `updateAppointment` and `cancelAppointments` are listed for that person in a narrower form. Other callers do not see them and are refused.
 
-**Two calls.** Without `confirmationCode`, the tool reads the client, service, staff member, location and the client's other appointments that day, sends Mindbody a dry run (`Test: true`), and returns `{ success, saved: false, preview, confirmationCode, message }`. With the same details and that code, it reads everything again and makes the change. A code works once, for five minutes, for the same caller and the same details. If the appointments shown have changed since, the change is refused. The code proves a preview was made, not that a person agreed: keep the chat app's own approval prompt on.
+**Two calls.** Without `confirmationCode`, the tool reads the client, service, staff member, location and the client's other appointments that day, sends Mindbody a dry run (`Test: true`) for a new booking or a cancellation, and returns `{ success, saved: false, preview, confirmationCode, message }`. With the same details and that code, it reads everything again and makes the change. A code works once, for five minutes, for the same caller and the same details. If the appointments shown have changed since, the change is refused. The code proves a preview was made, not that a person agreed: keep the chat app's own approval prompt on.
 
-**Accepted.** `addAppointment`: `clientId`, `staffId`, `locationId`, `sessionTypeId`, `startDateTime`, `notes`. `updateAppointment`: `clientId`, `appointmentId`, `staffId`, `sessionTypeId`, `startDateTime`, `endDateTime`, `notes`, and `execute` with `confirm` or `unconfirm`. `cancelAppointments`: `clientId`, `appointmentIds`, always as a normal cancellation even inside a late-cancel window. Any other argument is refused, `sendEmail`, `applyPayment`, `lateCancel` and `test` included. Emails and payments are always sent as `false`; Mindbody would otherwise apply a payment to a new appointment by default.
+**No dry run for `updateAppointment`.** Mindbody saves an edit even with `Test: true` (D-18), so its preview sends nothing and rests on this server's own checks. The message says that Mindbody may still refuse the change when it is confirmed.
+
+**Accepted.** `addAppointment`: `clientId`, `staffId`, `locationId`, `sessionTypeId`, `startDateTime`, `resourceId`, `notes`. `updateAppointment`: `clientId`, `appointmentId`, `staffId`, `sessionTypeId`, `startDateTime`, `endDateTime`, `resourceId`, `notes`, and `execute` with `confirm` or `unconfirm`. `cancelAppointments`: `clientId`, `appointmentIds`, always as a normal cancellation even inside a late-cancel window. Any other argument is refused, `sendEmail`, `applyPayment`, `lateCancel` and `test` included. Emails and payments are always sent as `false`; Mindbody would otherwise apply a payment to a new appointment by default.
 
 **Double booking.** The same service at the same start is refused for a client. A different appointment covering the new start gives a `warning` in the preview. All the guards of the full tools below still run.
+
+**Chair or room.** `resourceId` is one id from `getResources`. Mindbody's `ResourceRequired` flag on the service decides whether one is needed. For a service that needs one, a new booking or a change of staff member without `resourceId` uses the one resource whose name contains the staff member's name; if it is taken, or there is no single match, the change is refused and the refusal lists the options. For a service that does not, none is added. A move keeps its resource: if that is taken, a service that needs one is refused and any other gets a `resourceWarning`. A `resourceId` that is taken is allowed with a `resourceWarning`. The preview names the resource and lists when it is already booked that day. "Taken" compares against the new end time, the length of the existing appointment, or the service's default length.
 
 **Result of a confirmed change.** `saved: true`, `saved: false` (nothing was sent), or `saved: 'unknown'` when Mindbody refused, failed or did not answer: read the appointments back before doing anything else.
 
@@ -633,7 +673,7 @@ Update an existing appointment: reschedule, change staff, session type or notes,
 - `execute` (optional): Status action: `confirm`, `unconfirm`, `arrive`, `unarrive` or `complete`. `cancel` and `latecancel` are refused with no API call.
 - `sendEmail` (optional): Send email
 - `applyPayment` (optional): Apply a current applicable client service from that client's account
-- `test` (optional, default false): Dry run, sent as `Test: true`. Every guard below still runs, so a dry run is refused wherever a real call would be, with no POST. Refused with `sendEmail` or `applyPayment`. A successful dry run returns `dryRun: true`, no `appointment`, and a message saying nothing was saved. A non-boolean is refused before any request. Verified on `-99` (2026-11-16): a dry run of a notes change left the notes unchanged on re-read.
+- `test` is not accepted: `test: true` is refused before any request, because Mindbody saves the update anyway (D-18).
 
 **Guards.** All are checked before any write, and none can be skipped by omitting an argument:
 - `clientId` must be a non-empty string and `appointmentId` a positive integer.

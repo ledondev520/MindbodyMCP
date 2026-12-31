@@ -31,6 +31,7 @@ export const BOOKING_TOOLS: Tool[] = [
         locationId: id('Location ID'),
         sessionTypeId: id('Session type (service) ID'),
         startDateTime: time('Start'),
+        resourceId: id('Chair, room or equipment ID from getResources. Leave out: services that need one use the one named after the staff member. If the result asks for one, ask the person, do not guess'),
         notes: { type: 'string', description: 'Appointment notes' },
         confirmationCode,
       },
@@ -40,7 +41,7 @@ export const BOOKING_TOOLS: Tool[] = [
   {
     name: 'updateAppointment',
     description:
-      'Change one appointment of one client: move it, change the staff member, service or notes, or confirm or unconfirm it. ' +
+      'Change one appointment of one client: move it, change the staff member, service, chair or room, or notes, or confirm or unconfirm it. ' +
       `To cancel, use cancelAppointments. ${TWO_STEPS}`,
     annotations,
     inputSchema: {
@@ -52,6 +53,7 @@ export const BOOKING_TOOLS: Tool[] = [
         endDateTime: time('New end'),
         staffId: id('New staff ID'),
         sessionTypeId: id('New session type (service) ID'),
+        resourceId: id('New chair, room or equipment ID from getResources; replaces the one already there. Left out, a service that needs one moves to the one named after a new staff member'),
         notes: { type: 'string', description: 'New notes; replaces the notes already there' },
         execute: { type: 'string', enum: [...BOOKING_STATUS_ACTIONS], description: 'Confirm or unconfirm the appointment' },
         confirmationCode,

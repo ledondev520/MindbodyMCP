@@ -16,7 +16,7 @@ for (const caller of callers) {
   });
 }
 
-const booking = { clientId: 'C-1', staffId: 7, locationId: 1, sessionTypeId: 31, startDateTime: '2099-03-10T14:00' };
+const booking = { clientId: 'C-1', staffId: 7, locationId: 1, sessionTypeId: 31, startDateTime: '2099-03-10T14:00', resourceId: 21 };
 
 async function call(name: string, args: Record<string, unknown>): Promise<string> {
   const result = await callToolHandler({ params: { name, arguments: args } } as never);

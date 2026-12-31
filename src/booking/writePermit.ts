@@ -19,11 +19,16 @@ function isPermittedAppointmentBody(path: string, body: Record<string, unknown>)
   return (body.ApplyPayment ?? false) === false && PERMITTED_STATUS_ACTIONS.has(body.Execute);
 }
 
+function hasWorkingDryRun(path: string, body: Record<string, unknown>): boolean {
+  return path === ADD_PATH || (path === UPDATE_PATH && body.Execute === 'cancel');
+}
+
 export function isPermittedBookingWrite(verb: string, path: string, data: unknown): boolean {
   const kind = permitStorage.getStore();
   if (kind === undefined || verb !== 'POST') return false;
   if (typeof data !== 'object' || data === null) return false;
   const body = data as Record<string, unknown>;
   const testMatchesPermit = kind === 'preview' ? body.Test === true : body.Test === undefined;
+  if (kind === 'preview' && !hasWorkingDryRun(path, body)) return false;
   return testMatchesPermit && isPermittedAppointmentBody(path, body);
 }

@@ -14,6 +14,7 @@ export interface AddRequest {
   locationId: number;
   sessionTypeId: number;
   startDateTime: string;
+  resourceId?: number;
   notes?: string;
 }
 
@@ -25,6 +26,7 @@ export interface UpdateRequest {
   sessionTypeId?: number;
   startDateTime?: string;
   endDateTime?: string;
+  resourceId?: number;
   notes?: string;
   execute?: (typeof BOOKING_STATUS_ACTIONS)[number];
 }
@@ -60,7 +62,7 @@ interface Fields {
 const FIELDS: Record<BookingToolName, Fields> = {
   addAppointment: {
     required: { clientId: text, staffId: positiveId, locationId: positiveId, sessionTypeId: positiveId, startDateTime: siteDateTime },
-    optional: { notes: anyText },
+    optional: { resourceId: positiveId, notes: anyText },
   },
   updateAppointment: {
     required: { clientId: text, appointmentId: positiveId },
@@ -69,6 +71,7 @@ const FIELDS: Record<BookingToolName, Fields> = {
       sessionTypeId: positiveId,
       startDateTime: siteDateTime,
       endDateTime: siteDateTime,
+      resourceId: positiveId,
       notes: anyText,
       execute: statusAction,
     },

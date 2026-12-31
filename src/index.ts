@@ -111,6 +111,8 @@ import {
   getActivationCodeTool,
 } from './tools/siteManagement.js';
 import { getStaffSessionTypesTool } from './tools/staffSessionTypes.js';
+import { assignStaffSessionTypeTool } from './tools/staffSessionTypeAssignment.js';
+import type { AssignStaffSessionTypeInput } from './tools/staffSessionTypeAssignmentInput.js';
 import { getSignedInStaffTool } from './tools/staffIdentity.js';
 import {
   getStaffAppointmentsTool,
@@ -304,6 +306,28 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
             onlineOnly: { type: 'boolean', description: 'Only session types that can be booked online (default false)' },
           },
           required: ['staffId'],
+        },
+      },
+      {
+        name: 'assignStaffSessionType',
+        description:
+          'Assign one staff member to one appointment service, change their own times for it, or remove the assignment. One service per call. ' +
+          'Assigning someone also decides what they are paid for that service, and this tool cannot set or show pay: ' +
+          'a new assignment has been seen to start with no pay, and one that was removed earlier to come back with its old rate and times, so check the rate in Mindbody. Changing the times of an active one keeps its rate. ' +
+          'When the result has a payWarning, pass it on to the user. ' +
+          'There is no dry run. The assignment is read again afterwards, and success is true only when that read matches. ' +
+          'Needs a signed-in Mindbody user with the ManageStaffPayRates permission',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            staffId: { type: 'number', description: 'Staff ID (a single staff member, from getStaff)' },
+            sessionTypeId: { type: 'number', description: 'Session type ID from getSessionTypes. It must be an appointment' },
+            active: { type: 'boolean', description: 'true assigns the service or updates its times; false removes the assignment' },
+            timeLength: { type: 'number', description: "This person's service length in whole minutes. Leave out to let Mindbody keep or choose it. Not allowed with active: false" },
+            prepTime: { type: 'number', description: 'Prep time in whole minutes; 0 is sent as 0. Not allowed with active: false' },
+            finishTime: { type: 'number', description: 'Finish time in whole minutes; 0 is sent as 0. Not allowed with active: false' },
+          },
+          required: ['staffId', 'sessionTypeId', 'active'],
         },
       },
       {
@@ -733,7 +757,7 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
         name: 'updatePricingOption',
         description:
           "Change one pricing option's name, price, online price, sell-online setting or discontinued setting. " +
-          'A price change affects every later sale of the option from the moment it saves, and every service linked to the option shares it. ' +
+          'Treat a price change as affecting every later sale of the option as soon as it saves, for every service linked to it. ' +
           'Existing contracts and autopays are not deliberately updated. There is no dry run. ' +
           'Changing a price needs the current one, and the call is refused if Mindbody holds a different price. ' +
           'An option restricted to certain memberships is refused. ' +
@@ -1145,8 +1169,7 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
           `unconfirm included), no payment, no reschedule and no session type change (notes, staff and resources ` +
           `are still fine); booked, confirmed, requested and arrived ones accept every update; ` +
           `execute complete needs the appointment to have started, in the site's timezone. applyPayment may not be ` +
-          `combined with a reschedule. test: true is a dry run: the same guards run, Mindbody validates the ` +
-          `update and nothing is saved (result has dryRun: true). success: true with no appointment and no dryRun ` +
+          `combined with a reschedule. There is no dry run. success: true with no appointment ` +
           `means Mindbody sent no appointment details: look it up with getStaffAppointments before repeating the ` +
           `update, which may already be applied. Does not cancel: use cancelAppointments.`,
         inputSchema: {
@@ -1180,13 +1203,6 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
               description:
                 "Apply a current applicable client service from the client's account. Refused alongside a " +
                 'reschedule, and on a Completed or NoShow appointment.',
-            },
-            test: {
-              type: 'boolean',
-              description:
-                'Dry run (default false): sent as Test. Every guard still runs, so a dry run is refused wherever ' +
-                'a real call would be. Refused with sendEmail or applyPayment. Mindbody validates the update and saves nothing; the result carries ' +
-                'dryRun: true and no appointment. Repeat without test to apply it.',
             },
           },
           required: ['clientId', 'appointmentId'],
@@ -1749,6 +1765,10 @@ const siteToolHandlers: Record<string, ToolHandler> = {
       args.onlineOnly as boolean | undefined
     );
     return jsonResult(staffSessionTypesResult);
+  },
+  assignStaffSessionType: async (args) => {
+    const assignmentResult = await assignStaffSessionTypeTool(args as unknown as AssignStaffSessionTypeInput);
+    return jsonResult(assignmentResult);
   },
   getSignedInStaff: async () => {
     const identityResult = await getSignedInStaffTool();
