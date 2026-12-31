@@ -1106,6 +1106,25 @@ describe('domain — contact logs (read and write)', () => {
     }
   });
 
+  itE2E('updateClient saves account notes, protects them, and clears them only with replaceExistingNotes (#252)', async () => {
+    const update = async (args: Record<string, unknown>) =>
+      resultJson(await client.callTool({ name: 'updateClient', arguments: { clientId: STUB_FIXTURES.clientId, ...args } }));
+    const sentClients = () =>
+      stub.requestsTo('/public/v6/client/updateclient', 'POST').map((post) => (post.body as Record<string, unknown>).Client);
+    stub.resetLog();
+
+    expect(await update({ updates: { notes: 'Prefers mornings' } })).toMatchObject({ success: true, notesOutcome: 'saved' });
+    const refused = await update({ updates: { notes: '' } });
+    expect(refused.success).toBe(false);
+    expect(refused.message).toContain('replaceExistingNotes: true');
+    expect(await update({ updates: { notes: '' }, replaceExistingNotes: true })).toMatchObject({ success: true, notesOutcome: 'cleared' });
+
+    expect(sentClients()).toEqual([
+      { Id: STUB_FIXTURES.clientId, Notes: 'Prefers mornings' },
+      { Id: STUB_FIXTURES.clientId, Notes: '' },
+    ]);
+  });
+
   itE2E('updateClientService sends one POST, and getClientCompleteInfo then returns the new dates', async () => {
     const walletArguments = { clientId: STUB_FIXTURES.clientId, startDate: '2000-01-01' };
     const datesOnWallet = async () => {
@@ -1625,6 +1644,13 @@ describe('write tools refuse a non-boolean safety flag before any request', () =
       });
     }
   }
+
+  itE2E('updateClient refuses a non-boolean replaceExistingNotes', async () => {
+    for (const bad of ['true', 'false', 1, 0, null]) {
+      const args = { clientId: STUB_FIXTURES.clientId, updates: { notes: 'x' }, replaceExistingNotes: bad };
+      await expectRefusedWithoutRequest('updateClient', args, 'replaceExistingNotes', bad);
+    }
+  });
 
   itE2E('updateClient refuses a non-boolean updates.sendAccountEmails', async () => {
     for (const bad of ['true', 'false', 1, 0, null]) {

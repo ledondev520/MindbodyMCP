@@ -439,7 +439,13 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
       },
       {
         name: 'updateClient',
-        description: 'Update client information',
+        description:
+          'Update client information, including the account notes. updates.notes replaces the whole note: to add to it, read it with getClients ' +
+          'first and send the old and new text together. An empty string asks Mindbody to clear the note, and it is not verified that Mindbody does so. ' +
+          'A client whose note has different text in it is refused unless replaceExistingNotes is true. After a notes change the client is read again: success is true only when ' +
+          'that read shows the requested note, and notesOutcome is saved, cleared, blank (empty or only whitespace, not as requested), different or unchecked (it could not be confirmed). ' +
+          'accepted: true with success: false means Mindbody took the whole update but the note is not confirmed. ' +
+          'Notes are written by staff for staff: never show them to a client',
         inputSchema: {
           type: 'object',
           properties: {
@@ -459,7 +465,15 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
                 emergencyContactName: { type: 'string' },
                 emergencyContactPhone: { type: 'string' },
                 sendAccountEmails: { type: 'boolean' },
+                notes: {
+                  type: 'string',
+                  description: 'The whole new account note, replacing any existing one. Omit it to leave the note alone; an empty string asks Mindbody to clear it',
+                },
               },
+            },
+            replaceExistingNotes: {
+              type: 'boolean',
+              description: 'Default false. Set true, after reading the existing note, to let updates.notes replace or clear it',
             },
           },
           required: ['clientId', 'updates'],
@@ -1433,7 +1447,8 @@ const clientToolHandlers: Record<string, ToolHandler> = {
   updateClient: async (args) => {
     const updateClientResult = await updateClientTool(
       args.clientId as string,
-      args.updates as any
+      args.updates as any,
+      args.replaceExistingNotes as boolean | undefined
     );
     return jsonResult(updateClientResult);
   },

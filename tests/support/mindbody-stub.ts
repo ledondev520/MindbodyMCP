@@ -867,6 +867,7 @@ export class MindbodyStub {
   private listening = false;
   sites: Array<Record<string, unknown>> = [STUB_FIXTURES.site];
   private readonly contactLogs: Array<Record<string, unknown>> = CONTACT_LOG_FIXTURES.logs.map((log) => ({ ...log }));
+  private readonly notesByClientId = new Map<string, string>();
   private readonly clientServices = STUB_FIXTURES.clientCompleteInfo.ClientServices.map((service) => ({ ...service }));
   private nextContactLogId: number = Math.max(...CONTACT_LOG_FIXTURES.logs.map((log) => Number(log.Id))) + 1;
 
@@ -988,7 +989,8 @@ export class MindbodyStub {
           client.LastName.toLowerCase().includes(search)
         );
       });
-      return listResponse('Clients', matches, request.query);
+      const withNotes = matches.map((client) => ({ ...client, Notes: this.notesByClientId.get(client.Id) ?? null }));
+      return listResponse('Clients', withNotes, request.query);
     });
 
     this.route('POST', '/client/addclient', (request) => {
@@ -1017,6 +1019,7 @@ export class MindbodyStub {
         return { status: 400, body: { Error: CROSS_REGIONAL_UPDATE_REFUSAL_D6 } };
       }
       const fields = updated as Record<string, unknown>;
+      if (typeof fields.Notes === 'string') this.notesByClientId.set(String(fields.Id), fields.Notes);
       return {
         status: 200,
         body: {

@@ -616,7 +616,7 @@ in [Review-blocker gates (Phase 1)](#review-blocker-gates-phase-1) above.
     credentials); the token re-issue itself is covered by
     `tests/token-renewal.test.ts`.
   - **Per-property `description` coverage** in `inputSchema` is not asserted:
-    `updateClient.updates` and its 13 nested properties carry no `description`, so
+    `updateClient.updates` and most of its nested properties carry no `description`, so
     a universal check would fail on the current source. Tool-level descriptions
     are asserted; per-property `type` is asserted for all. Adding the missing
     descriptions is a `src/index.ts` change, i.e. Gate 11 work, not gate work.

@@ -718,7 +718,7 @@ describe("updateClientTool", () => {
   it("D-6: always sends CrossRegionalUpdate: false", async () => {
     const recorder = new PostBodyRecordingClient(createdClientResponse);
 
-    const result = await updateClientTool("c-9", { firstName: "Grace B" }, recorder);
+    const result = await updateClientTool("c-9", { firstName: "Grace B" }, undefined, recorder);
 
     expect(result.success).toBe(true);
     expect(recorder.posts).toHaveLength(1);
@@ -732,7 +732,7 @@ describe("updateClientTool", () => {
   it("B108: sends an empty string as given and leaves omitted fields out", async () => {
     const recorder = new PostBodyRecordingClient(createdClientResponse);
 
-    await updateClientTool("c-9", { firstName: "Grace B", email: "", mobilePhone: "", emergencyContactName: undefined }, recorder);
+    await updateClientTool("c-9", { firstName: "Grace B", email: "", mobilePhone: "", emergencyContactName: undefined }, undefined, recorder);
 
     expect(recorder.posts[0].body.Client).toEqual({ Id: "c-9", FirstName: "Grace B", Email: "", MobilePhone: "" });
   });

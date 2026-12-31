@@ -2,6 +2,13 @@ import { mindbodyClient, type IMindbodyClient } from '../api/client.js';
 import { fetchClientsByIds } from '../utils/clientBatch.js';
 import { nonBooleanFlagRefusal } from '../utils/booleanFlags.js';
 import { errorMessage } from '../utils/errors.js';
+import {
+  confirmNotes,
+  errorWithoutUpstreamText,
+  notesOverwriteRefusal,
+  notesValueRefusal,
+  type NotesOutcome,
+} from './clientAccountNotes.js';
 import { toClientStaffDetails, type ClientStaffDetails } from './clientStaffDetails.js';
 import {
   AddClientResponse,
@@ -177,6 +184,7 @@ const CLIENT_UPDATE_FIELDS: ReadonlyArray<readonly [keyof ClientUpdates, string]
   ['postalCode', 'PostalCode'],
   ['emergencyContactName', 'EmergencyContactInfoName'],
   ['emergencyContactPhone', 'EmergencyContactInfoPhone'],
+  ['notes', 'Notes'],
 ];
 
 function clientUpdatePayload(updates: ClientUpdates): Record<string, unknown> {
@@ -187,6 +195,70 @@ function clientUpdatePayload(updates: ClientUpdates): Record<string, unknown> {
   }
   if (updates.sendAccountEmails !== undefined) payload.SendAccountEmails = updates.sendAccountEmails;
   return payload;
+}
+
+interface UpdatedClientSummary {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email?: string;
+}
+
+const summaryOf = ({ Client }: UpdateClientResponse): UpdatedClientSummary => ({
+  id: Client.Id,
+  firstName: Client.FirstName,
+  lastName: Client.LastName,
+  email: Client.Email,
+});
+
+interface UpdateClientResult {
+  success: boolean;
+  accepted?: true;
+  notesOutcome?: NotesOutcome;
+  client?: UpdatedClientSummary;
+  message: string;
+}
+
+async function notesUpdateResult(
+  clientId: string,
+  notes: string,
+  response: UpdateClientResponse,
+  client: IMindbodyClient
+): Promise<UpdateClientResult> {
+  const answeredId = response?.Client?.Id;
+  if (answeredId !== undefined && answeredId !== null && String(answeredId) !== String(clientId)) {
+    return {
+      success: false,
+      accepted: true,
+      notesOutcome: 'unchecked',
+      message:
+        'Mindbody accepted the update but answered for a different client, so a different record may have been changed. ' +
+        'Check in Mindbody and do not repeat the call.',
+    };
+  }
+  return {
+    ...(await confirmNotes(clientId, notes, client)),
+    accepted: true,
+    client: response?.Client ? summaryOf(response) : undefined,
+  };
+}
+
+async function updateRefusal(
+  clientId: string,
+  updates: ClientUpdates | undefined,
+  replaceExistingNotes: boolean | undefined,
+  client: IMindbodyClient
+): Promise<string | undefined> {
+  const flagRefusal = nonBooleanFlagRefusal({ sendAccountEmails: updates?.sendAccountEmails, replaceExistingNotes });
+  if (flagRefusal) return flagRefusal;
+
+  const notes = updates?.notes;
+  const valueRefusal = notesValueRefusal(notes);
+  if (valueRefusal) return `${valueRefusal}; nothing was changed`;
+  if (notes === undefined || replaceExistingNotes === true) return undefined;
+
+  const overwriteRefusal = await notesOverwriteRefusal(clientId, notes, client);
+  return overwriteRefusal && `${overwriteRefusal}; nothing was changed`;
 }
 
 export async function updateClientTool(
@@ -204,20 +276,13 @@ export async function updateClientTool(
     emergencyContactName?: string;
     emergencyContactPhone?: string;
     sendAccountEmails?: boolean;
+    notes?: string;
   },
+  replaceExistingNotes?: boolean,
   client: IMindbodyClient = mindbodyClient
-): Promise<{
-  success: boolean;
-  client?: {
-    id: string;
-    firstName: string;
-    lastName: string;
-    email?: string;
-  };
-  message: string;
-}> {
-  const flagRefusal = nonBooleanFlagRefusal({ sendAccountEmails: updates?.sendAccountEmails });
-  if (flagRefusal) return { success: false, message: flagRefusal };
+): Promise<UpdateClientResult> {
+  const refusal = await updateRefusal(clientId, updates, replaceExistingNotes, client);
+  if (refusal) return { success: false, message: refusal };
 
   try {
     const updateData: Record<string, unknown> = {
@@ -230,20 +295,14 @@ export async function updateClientTool(
       CrossRegionalUpdate: false,
     });
 
-    return {
-      success: true,
-      client: {
-        id: response.Client.Id,
-        firstName: response.Client.FirstName,
-        lastName: response.Client.LastName,
-        email: response.Client.Email,
-      },
-      message: 'Client successfully updated',
-    };
+    if (updates.notes === undefined) {
+      return { success: true, client: summaryOf(response), message: 'Client successfully updated' };
+    }
+    return await notesUpdateResult(clientId, updates.notes, response, client);
   } catch (error: unknown) {
     return {
       success: false,
-      message: errorMessage(error, 'Failed to update client'),
+      message: updates?.notes === undefined ? errorMessage(error, 'Failed to update client') : errorWithoutUpstreamText(error),
     };
   }
 }

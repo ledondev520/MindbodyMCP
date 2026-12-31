@@ -150,7 +150,7 @@ The server provides the tools below, grouped by category:
 ### 👥 Client Management
 - `getClients` - Search and retrieve clients, with staff notes, alerts and relationships
 - `addClient` - Register new clients
-- `updateClient` - Update client information
+- `updateClient` - Update client information, including account notes. A new note replaces the whole old one, so an existing note is protected unless `replaceExistingNotes` is true
 - `getClientVisits` - View attendance history
 - `getClientSchedule` - A client's bookings as flat rows, each with a `kind` (`waitlist`, `appointment`, `enrollment` or `class`) and the ids the cancel tools take. Read-only; it does not decide whether a cancellation would be late. Default window: today through 30 days ahead
 - `getClientMemberships` - Check active memberships
