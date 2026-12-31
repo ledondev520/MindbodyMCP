@@ -373,6 +373,24 @@ export interface StaffSessionType {
   FinishTime?: number;
 }
 
+export interface AssignStaffSessionTypeRequest {
+  StaffId: number;
+  SessionTypeId: number;
+  Active: boolean;
+  TimeLength?: number;
+  PrepTime?: number;
+  FinishTime?: number;
+}
+
+export interface AssignStaffSessionTypeResponse {
+  StaffId?: number;
+  SessionTypeId?: number;
+  TimeLength?: number;
+  PrepTime?: number;
+  FinishTime?: number;
+  Active?: boolean;
+}
+
 export interface GetStaffSessionTypesRequest {
   StaffId: number;
   ProgramIds?: number[];

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `assignStaffSessionType` (#254) assigns one staff member to one appointment service, changes their times or removes the assignment. It reads the assignment before and after, never sets or shows pay, and warns that a new assignment needs its pay rate set in Mindbody. It needs a Mindbody user with the `ManageStaffPayRates` permission. Checked on production with a test staff profile (E-12).
 - On a remote read-only server, `MCP_BOOKING_EDITORS` names the people who may book, change and cancel appointments. Each change is previewed, confirmed with a one-use code and written to `MCP_BOOKING_LOG_FILE`. No email is sent and no payment is taken. Every other write stays blocked. `resourceId` picks the chair or room; left out, a service that needs one uses the one named after the staff member if it is free.
 - The pricing map accepts a `master` title, and `setStylistTier` takes `chargesAs` for someone who charges at a different level from their seniority. `resolveCheckoutService` and `getPricingMap` return both. Update the server before using either in a map file: earlier versions reject the whole file.
 

@@ -109,6 +109,8 @@ import {
   getActivationCodeTool,
 } from './tools/siteManagement.js';
 import { getStaffSessionTypesTool } from './tools/staffSessionTypes.js';
+import { assignStaffSessionTypeTool } from './tools/staffSessionTypeAssignment.js';
+import type { AssignStaffSessionTypeInput } from './tools/staffSessionTypeAssignmentInput.js';
 import { getSignedInStaffTool } from './tools/staffIdentity.js';
 import {
   getStaffAppointmentsTool,
@@ -302,6 +304,28 @@ export const listToolsHandler = async (): Promise<ListToolsResult> => {
             onlineOnly: { type: 'boolean', description: 'Only session types that can be booked online (default false)' },
           },
           required: ['staffId'],
+        },
+      },
+      {
+        name: 'assignStaffSessionType',
+        description:
+          'Assign one staff member to one appointment service, change their own times for it, or remove the assignment. One service per call. ' +
+          'Assigning someone also decides what they are paid for that service, and this tool cannot set or show pay: ' +
+          'a new assignment has been seen to start with no pay, so its rate must be set in Mindbody, and changing the times of an active one keeps its rate. ' +
+          'When the service was not active before, payWarning says so; pass that on to the user. ' +
+          'There is no dry run. The assignment is read again afterwards, and success is true only when that read matches. ' +
+          'Needs a signed-in Mindbody user with the ManageStaffPayRates permission',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            staffId: { type: 'number', description: 'Staff ID (a single staff member, from getStaff)' },
+            sessionTypeId: { type: 'number', description: 'Session type ID from getSessionTypes. It must be an appointment' },
+            active: { type: 'boolean', description: 'true assigns the service or updates its times; false removes the assignment' },
+            timeLength: { type: 'number', description: "This person's service length in whole minutes. Leave out to let Mindbody keep or choose it. Not allowed with active: false" },
+            prepTime: { type: 'number', description: 'Prep time in whole minutes; 0 is sent as 0. Not allowed with active: false' },
+            finishTime: { type: 'number', description: 'Finish time in whole minutes; 0 is sent as 0. Not allowed with active: false' },
+          },
+          required: ['staffId', 'sessionTypeId', 'active'],
         },
       },
       {
@@ -1719,6 +1743,10 @@ const siteToolHandlers: Record<string, ToolHandler> = {
       args.onlineOnly as boolean | undefined
     );
     return jsonResult(staffSessionTypesResult);
+  },
+  assignStaffSessionType: async (args) => {
+    const assignmentResult = await assignStaffSessionTypeTool(args as unknown as AssignStaffSessionTypeInput);
+    return jsonResult(assignmentResult);
   },
   getSignedInStaff: async () => {
     const identityResult = await getSignedInStaffTool();

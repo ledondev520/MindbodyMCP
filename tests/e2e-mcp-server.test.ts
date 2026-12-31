@@ -97,6 +97,7 @@ const EXPECTED_TOOL_NAMES = [
   'getResources',
   'getSessionTypes',
   'getStaffSessionTypes',
+  'assignStaffSessionType',
   'getActivationCode',
   'getStaffAppointments',
   'addAppointment',
@@ -2772,6 +2773,42 @@ describe('domain — service definitions', () => {
     expect(request.queryAll['ProgramIds[]']).toEqual(['3', '5']);
     expect(request.query.OnlineOnly).toBe('true');
   });
+
+  itE2E('assignStaffSessionType retimes, removes and re-adds an assignment, and never shows pay', async () => {
+    const ASSIGN_PATH = '/public/v6/staff/assignsessiontype';
+    const call = (name: string, args: Record<string, unknown>) => client.callTool({ name, arguments: { staffId: 42, ...args } });
+    const assign = async (args: Record<string, unknown>) => {
+      const result = await call('assignStaffSessionType', { sessionTypeId: 9, ...args });
+      expect(resultText(result)).not.toMatch(/987\.65|PayRate(Type|Amount)/);
+      return resultJson(result);
+    };
+    const original = { timeLength: 75, prepTime: 5, finishTime: 10 };
+    stub.resetLog();
+
+    const refused = await assign({ active: true, payRateAmount: 12 });
+    expect(refused).toMatchObject({ success: false, outcome: 'refused' });
+    expect(refused.message).toContain('pay is not supported');
+    expect(stub.requests).toHaveLength(0);
+
+    expect(await assign({ active: true, prepTime: 0 })).toMatchObject({
+      success: true,
+      outcome: 'changed',
+      wasActiveBefore: true,
+      before: original,
+      after: { ...original, prepTime: 0 },
+    });
+    expect(await assign({ active: false })).toMatchObject({ success: true, outcome: 'changed' });
+    expect(resultJson(await call('getStaffSessionTypes', {})).totalSessionTypes).toBe(0);
+    const added = await assign({ active: true, ...original });
+    expect(added).toMatchObject({ success: true, wasActiveBefore: false, after: original });
+    expect(added.payWarning).toContain('start with no pay');
+
+    expect(stub.requestsTo(ASSIGN_PATH, 'POST').map((post) => post.body)).toEqual([
+      { StaffId: 42, SessionTypeId: 9, Active: true, PrepTime: 0 },
+      { StaffId: 42, SessionTypeId: 9, Active: false },
+      { StaffId: 42, SessionTypeId: 9, Active: true, TimeLength: 75, PrepTime: 5, FinishTime: 10 },
+    ]);
+  });
 });
 
 describe('tools/call — error handling', () => {
@@ -2897,6 +2934,7 @@ const WRITE_TOOL_CALLS: Record<string, Record<string, unknown>> = {
   addContactLog: { clientId: STUB_FIXTURES.clientId, contactMethod: 'Email', test: true },
   deleteContactLog: { clientId: STUB_FIXTURES.clientId, contactLogId: 1 },
   updateClientService: { clientId: STUB_FIXTURES.clientId, serviceId: 7102, activeDate: '2026-02-01', test: true },
+  assignStaffSessionType: { staffId: 42, sessionTypeId: 9, active: true, timeLength: 80 },
 };
 
 function snapshotDir(dir: string): Record<string, string> {

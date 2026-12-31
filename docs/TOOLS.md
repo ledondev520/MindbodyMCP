@@ -521,6 +521,42 @@ Get the session types one staff member is set up for, with that person's own app
 
 **Permission.** The signed-in Mindbody user needs the `ManageStaffPayRates` permission. Without it the call fails with Mindbody's own message, `User needs to have ManageStaffPayRates permission. (Code: DeniedAccess)`. On production this came as HTTP 400, not an empty list (E-9).
 
+### `assignStaffSessionType`
+Assign one staff member to one appointment service, change their times for it, or remove the assignment (`POST /staff/assignsessiontype`). One staff member and one service per call. Write tool: hidden from `tools/list` and refused on `tools/call` in read-only mode, before any request. `MCP_BOOKING_EDITORS` does not grant access to it.
+
+**Checked on production with a test staff profile (E-12 in [`mindbody-spec-discrepancies.md`](mindbody-spec-discrepancies.md)):** assigning, changing one time, a time of `0` and removing. There is no dry run, because the endpoint has no `Test` field.
+
+**Assigning someone decides what they are paid for that service.** The tool has no pay parameters, sends no pay fields and never returns pay.
+- **A new assignment needs its pay rate set in Mindbody.** On the test profile, which had no other assignments, it started with no pay. The spec says it takes the staff member's default pay rate; that profile's default was not compared.
+- Changing one time on an active assignment kept its pay rate and its other times.
+- The spec says an inactive assignment also keeps its stored values, so assigning a service again may bring back its old rate. This has not been checked.
+
+When the service was not on the active list before, `payWarning` says that the pay rate must be set in Mindbody.
+
+**Parameters:**
+- `staffId` (required): One staff ID, from `getStaff`
+- `sessionTypeId` (required): From `getSessionTypes`. It must be an appointment
+- `active` (required): `true` assigns the service or updates its times. `false` removes the assignment
+- `timeLength`, `prepTime`, `finishTime` (optional): Whole minutes, 0 or more. A time left out is not sent, and `0` is sent as `0`. Not allowed with `active: false`
+
+**Refused with no POST:** any other argument, including a pay field; an ID or time that is not a valid whole number; times with a removal; a session type that is not on the site or is not an appointment; and a failed lookup, which is reported as "could not be checked". When Mindbody gives a session type's `Type` as `All`, the `ScheduleType` of its program decides.
+
+**Returns:** `{ success, outcome, staffId, sessionTypeId, sessionTypeName, wasActiveBefore, before, after, payWarning, message }`. `before` and `after` are `{ timeLength, prepTime, finishTime }`, and a missing one means the assignment was not on the active list, but only if that read succeeded: `after` is also missing when the read-back failed or the outcome is `unknown`, and neither is given when a check failed before the write.
+
+| `outcome` | `success` | Meaning |
+|---|---|---|
+| `changed` | true | Saved, and a fresh read matches |
+| `unchanged` | true | Already as requested, so no write was sent |
+| `refused` | false | Nothing was changed: the tool or Mindbody refused it |
+| `unconfirmed` | false | Mindbody accepted it, but the read-back failed or differs, or Mindbody answered for a different staff member or service. An answer without a list, or with rows that cannot be matched to an ID or belong to someone else, counts as a failed read |
+| `unknown` | false | A 5xx or a lost response. Never retried. Check with `getStaffSessionTypes` |
+
+A time that was left out must stay as it was on an existing assignment; if it moved, the result is `unconfirmed`. `null` and `0` count as different, because it is not known whether Mindbody means the same by them. A finish time sent as `0` read back as `0`. If a `0` ever reads back as `null`, the result is `unconfirmed`.
+
+**Error text.** Details from Mindbody are left out when they contain a number or a pay word, because they could show someone's pay.
+
+**Permission.** The signed-in Mindbody user needs `ManageStaffPayRates`. Without it nothing is written, and the message names the permission.
+
 ### `getStaff`
 Get all staff members.
 
