@@ -2,10 +2,12 @@ import { mindbodyClient, type IMindbodyClient } from '../api/client.js';
 import { classCache, type SimpleCache } from '../cache/index.js';
 import { addAppointmentTool, cancelAppointmentsTool, updateAppointmentTool } from '../tools/appointmentManagement.js';
 import { errorMessage } from '../utils/errors.js';
+import { BookingRefusal } from './appointmentRows.js';
 import { loggableChange, type BookingLog, type BookingLogStage } from './changeLog.js';
 import { BookingConfirmations, CONFIRMATION_MINUTES } from './confirmations.js';
 import { parseBookingRequest, requestFingerprint, type BookingRequest, type BookingToolName } from './requests.js';
-import { BookingRefusal, readBookingSnapshot } from './snapshot.js';
+import { missingResourceHelp } from './resources.js';
+import { readBookingSnapshot } from './snapshot.js';
 import { runWithBookingWritePermit, type BookingWriteKind } from './writePermit.js';
 
 const NO_EMAIL = false;
@@ -86,9 +88,12 @@ export class BookingChanges {
   }
 
   private async preview(caller: string, request: BookingRequest): Promise<BookingChangeResult> {
-    const { state, preview } = await readBookingSnapshot(this.deps, request);
-    const check = await this.send('preview', request);
-    if (!check.success) return refused(`Mindbody would not accept this change: ${failureText(check)}`);
+    const { request: chosen, state, preview } = await readBookingSnapshot(this.deps, request);
+    const check = await this.send('preview', chosen);
+    if (!check.success) {
+      const help = await missingResourceHelp(this.deps, chosen, failureText(check));
+      return refused(`Mindbody would not accept this change: ${failureText(check)}${help}`);
+    }
     return {
       success: true,
       saved: false,
@@ -103,17 +108,17 @@ export class BookingChanges {
   private async confirm(caller: string, request: BookingRequest, code: string): Promise<BookingChangeResult> {
     const redeemed = this.confirmations.redeem(code, caller, requestFingerprint(request));
     if ('reason' in redeemed) return refused(`${redeemed.reason}; ask for a new preview without confirmationCode`);
-    const { state } = await readBookingSnapshot(this.deps, request);
+    const { request: chosen, state } = await readBookingSnapshot(this.deps, request);
     if (state !== redeemed.seenState) {
       return refused("The client's appointments changed since the preview; ask for a new preview without confirmationCode");
     }
     try {
-      this.record(caller, request, 'started', []);
+      this.record(caller, chosen, 'started', []);
     } catch (error) {
       console.error(`[booking] the change log could not be written: ${errorMessage(error)}`);
       return refused('The change log could not be written, so the change was not sent');
     }
-    return this.save(caller, request);
+    return this.save(caller, chosen);
   }
 
   private async save(caller: string, request: BookingRequest): Promise<BookingChangeResult> {
@@ -160,18 +165,19 @@ export class BookingChanges {
 
   private callAppointmentTool(request: BookingRequest, test: true | undefined): Promise<AppointmentToolResult> {
     const { client, cache } = this.deps;
+    const resourceIds = 'resourceId' in request && request.resourceId !== undefined ? [request.resourceId] : undefined;
     if (request.tool === 'addAppointment') {
       const { clientId, staffId, locationId, sessionTypeId, startDateTime, notes } = request;
       return addAppointmentTool(
         clientId, staffId, locationId, sessionTypeId, startDateTime,
-        undefined, notes, undefined, NO_EMAIL, NO_PAYMENT, test, client
+        resourceIds, notes, undefined, NO_EMAIL, NO_PAYMENT, test, client
       );
     }
     if (request.tool === 'updateAppointment') {
       const { clientId, appointmentId, staffId, startDateTime, endDateTime, notes, execute, sessionTypeId } = request;
       return updateAppointmentTool(
         clientId, appointmentId, staffId, startDateTime, endDateTime,
-        undefined, notes, NO_EMAIL, NO_PAYMENT, execute, sessionTypeId, test, client, cache
+        resourceIds, notes, NO_EMAIL, NO_PAYMENT, execute, sessionTypeId, test, client, cache
       );
     }
     return cancelAppointmentsTool(request.clientId, request.appointmentIds, NO_LATE_CANCEL, NO_EMAIL, test, client, cache);

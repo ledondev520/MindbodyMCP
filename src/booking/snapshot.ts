@@ -1,42 +1,17 @@
-import { fetchAllPages, type IMindbodyClient } from '../api/client.js';
-import type { SimpleCache } from '../cache/index.js';
-import { locationNames, sessionTypeNames, staffNames } from '../tools/lookups.js';
+import { fetchAllPages } from '../api/client.js';
 import { lookupAppointmentsForClient, OWNERSHIP_LOOKBACK_DAYS, ownedAppointmentRow } from '../tools/appointmentManagement.js';
 import { getSiteTimeZone, siteLocalToEpochMs } from '../utils/siteTime.js';
+import {
+  BookingRefusal, isActiveRow, minutesAfter, rowMinutes, rowResourceIds, startsDuring, type BookingDeps as Deps,
+} from './appointmentRows.js';
+import { chooseResource, NO_RESOURCE_CHANGE, readServiceFacts, type ResourceChoice, type ServiceFacts } from './resources.js';
+import { describeRow, readNames, requiredName, type Names } from './names.js';
 import type { AddRequest, BookingRequest, CancelRequest, UpdateRequest } from './requests.js';
 
 export interface BookingSnapshot {
+  request: BookingRequest;
   state: string;
   preview: Record<string, unknown>;
-}
-
-export class BookingRefusal extends Error {}
-
-interface Names {
-  staff: Map<number, string>;
-  services: Map<number, string>;
-  locations: Map<number, string>;
-}
-
-interface Deps {
-  client: IMindbodyClient;
-  cache: SimpleCache;
-  now: () => number;
-}
-
-async function readNames({ client, cache }: Deps): Promise<Names> {
-  const [staff, services, locations] = await Promise.all([
-    staffNames(client, cache),
-    sessionTypeNames(client, cache),
-    locationNames(client, cache),
-  ]);
-  return { staff, services, locations };
-}
-
-function requiredName(names: Map<number, string>, id: number, what: string): string {
-  const name = names.get(id);
-  if (!name) throw new BookingRefusal(`${what} ${id} was not found in Mindbody`);
-  return name;
 }
 
 async function clientName({ client }: Deps, clientId: string): Promise<string> {
@@ -51,28 +26,17 @@ async function assertFuture(deps: Deps, startDateTime: string): Promise<void> {
   if (!(startMs > deps.now())) throw new BookingRefusal('The start time must be in the future at the site');
 }
 
-function describeRow(row: any, names: Names): Record<string, unknown> {
-  return {
-    appointmentId: row.Id,
-    service: names.services.get(row.SessionTypeId) ?? `service ${row.SessionTypeId}`,
-    staff: names.staff.get(row.StaffId) ?? `staff ${row.StaffId}`,
-    location: names.locations.get(row.LocationId) ?? `location ${row.LocationId}`,
-    startDateTime: row.StartDateTime,
-    endDateTime: row.EndDateTime,
-    status: row.Status,
-    notes: row.Notes || undefined,
-  };
-}
-
 function rowState(row: any): unknown[] {
-  return [row.Id, row.StartDateTime, row.EndDateTime, row.StaffId, row.SessionTypeId, row.LocationId, row.Status, row.Notes || ''];
+  return [
+    row.Id, row.StartDateTime, row.EndDateTime, row.StaffId, row.SessionTypeId, row.LocationId, row.Status, row.Notes || '',
+    rowResourceIds(row),
+  ];
 }
 
-function stateOf(rows: any[]): string {
-  return JSON.stringify([...rows].sort((a, b) => Number(a.Id) - Number(b.Id)).map(rowState));
+function stateOf(rows: any[], choice: ResourceChoice = NO_RESOURCE_CHANGE): string {
+  const sorted = [...rows].sort((a, b) => Number(a.Id) - Number(b.Id));
+  return JSON.stringify([choice.resourceId ?? null, sorted.map(rowState)]);
 }
-
-const INACTIVE = new Set(['Cancelled', 'LateCancelled']);
 
 async function activeRowsOnDay(deps: Deps, clientId: string, startDateTime: string): Promise<any[]> {
   const day = startDateTime.slice(0, 10);
@@ -85,15 +49,11 @@ async function activeRowsOnDay(deps: Deps, clientId: string, startDateTime: stri
   if (items.some((row) => String(row?.ClientId ?? row?.Client?.Id) !== clientId)) {
     throw new BookingRefusal("Mindbody returned another client's appointment; the client's day could not be checked");
   }
-  return items.filter((row) => !INACTIVE.has(row.Status));
+  return items.filter(isActiveRow);
 }
 
 function isDuplicate(row: any, startDateTime: string, sessionTypeId: number): boolean {
   return row.StartDateTime === startDateTime && row.SessionTypeId === sessionTypeId;
-}
-
-function startsDuring(row: any, startDateTime: string): boolean {
-  return row.StartDateTime <= startDateTime && startDateTime < row.EndDateTime;
 }
 
 function dayPreview(rows: any[], names: Names, startDateTime: string): Record<string, unknown> {
@@ -106,28 +66,47 @@ function dayPreview(rows: any[], names: Names, startDateTime: string): Record<st
   };
 }
 
+function requestedResource(request: AddRequest | UpdateRequest, names: Names): string | undefined {
+  return request.resourceId === undefined ? undefined : requiredName(names.resources, request.resourceId, 'Resource');
+}
+
 async function addSnapshot(deps: Deps, request: AddRequest): Promise<BookingSnapshot> {
   await assertFuture(deps, request.startDateTime);
-  const [name, names, sameDay] = await Promise.all([
+  const [name, names, sameDay, service] = await Promise.all([
     clientName(deps, request.clientId),
     readNames(deps),
     activeRowsOnDay(deps, request.clientId, request.startDateTime),
+    readServiceFacts(deps, request.sessionTypeId),
   ]);
   const duplicate = sameDay.find((row) => isDuplicate(row, request.startDateTime, request.sessionTypeId));
   if (duplicate) {
     throw new BookingRefusal(`The client already has this service booked at this time (appointment ${duplicate.Id})`);
   }
+  const staff = requiredName(names.staff, request.staffId, 'Staff member');
+  requestedResource(request, names);
+  const choice = await chooseResource(deps, names.resources, {
+    requestedId: request.resourceId,
+    resourceRequired: service.resourceRequired,
+    newStaffName: staff,
+    currentIds: [],
+    start: request.startDateTime,
+    end: minutesAfter(request.startDateTime, service.minutes),
+  });
+  const chosen = { ...request, resourceId: choice.resourceId };
   return {
-    state: stateOf(sameDay),
+    request: chosen,
+    state: stateOf([...sameDay, ...choice.rows], choice),
     preview: {
       action: 'Book a new appointment',
       client: name,
       service: requiredName(names.services, request.sessionTypeId, 'Service'),
-      staff: requiredName(names.staff, request.staffId, 'Staff member'),
+      staff,
       location: requiredName(names.locations, request.locationId, 'Location'),
+      resource: requestedResource(chosen, names),
       startDateTime: request.startDateTime,
       notes: request.notes,
       ...dayPreview(sameDay, names, request.startDateTime),
+      ...choice.preview,
     },
   };
 }
@@ -146,6 +125,7 @@ function requestedChanges(request: UpdateRequest, names: Names): Record<string, 
   return {
     service: request.sessionTypeId === undefined ? undefined : requiredName(names.services, request.sessionTypeId, 'Service'),
     staff: request.staffId === undefined ? undefined : requiredName(names.staff, request.staffId, 'Staff member'),
+    resource: requestedResource(request, names),
     startDateTime: request.startDateTime,
     endDateTime: request.endDateTime,
     notes: request.notes,
@@ -166,6 +146,28 @@ async function otherRowsOnNewDay(deps: Deps, request: UpdateRequest): Promise<an
   return rows.filter((row) => row.Id !== request.appointmentId);
 }
 
+function endAfterUpdate(row: any, request: UpdateRequest, start: string, service: ServiceFacts): string {
+  if (request.endDateTime !== undefined) return request.endDateTime;
+  return minutesAfter(start, request.sessionTypeId === undefined ? rowMinutes(row) : service.minutes);
+}
+
+async function resourceAfterUpdate(deps: Deps, row: any, request: UpdateRequest, names: Names): Promise<ResourceChoice> {
+  const { staffId, sessionTypeId, startDateTime, endDateTime, resourceId } = request;
+  if ([staffId, sessionTypeId, startDateTime, endDateTime, resourceId].every((value) => value === undefined)) return NO_RESOURCE_CHANGE;
+  const staffChanges = staffId !== undefined && staffId !== row.StaffId;
+  const start = startDateTime ?? row.StartDateTime;
+  const service = await readServiceFacts(deps, sessionTypeId ?? row.SessionTypeId);
+  return chooseResource(deps, names.resources, {
+    requestedId: resourceId,
+    resourceRequired: service.resourceRequired,
+    newStaffName: staffChanges ? requiredName(names.staff, staffId, 'Staff member') : undefined,
+    currentIds: rowResourceIds(row),
+    start,
+    end: endAfterUpdate(row, request, start, service),
+    appointmentId: request.appointmentId,
+  });
+}
+
 async function updateSnapshot(deps: Deps, request: UpdateRequest): Promise<BookingSnapshot> {
   const [[row], name, names, sameDay] = await Promise.all([
     ownedRows(deps, request.clientId, [request.appointmentId]),
@@ -174,14 +176,19 @@ async function updateSnapshot(deps: Deps, request: UpdateRequest): Promise<Booki
     otherRowsOnNewDay(deps, request),
   ]);
   assertEndsAfterStart(row, request);
+  requestedResource(request, names);
+  const choice = await resourceAfterUpdate(deps, row, request, names);
+  const chosen = { ...request, resourceId: choice.resourceId };
   return {
-    state: stateOf([row, ...sameDay]),
+    request: chosen,
+    state: stateOf([row, ...sameDay, ...choice.rows], choice),
     preview: {
       action: 'Change an appointment',
       client: name,
       now: describeRow(row, names),
-      changes: requestedChanges(request, names),
+      changes: requestedChanges(chosen, names),
       ...(request.startDateTime === undefined ? {} : dayPreview(sameDay, names, request.startDateTime)),
+      ...choice.preview,
     },
   };
 }
@@ -193,6 +200,7 @@ async function cancelSnapshot(deps: Deps, request: CancelRequest): Promise<Booki
     readNames(deps),
   ]);
   return {
+    request,
     state: stateOf(rows),
     preview: {
       action: 'Cancel appointments (recorded as a normal cancellation, not a late one)',

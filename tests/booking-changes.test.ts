@@ -7,6 +7,7 @@ import { MindbodyApiClient } from '../src/api/client.js';
 import { SimpleCache } from '../src/cache/index.js';
 import { BookingChanges } from '../src/booking/bookingChanges.js';
 import { fileBookingLog, type BookingLogEntry } from '../src/booking/changeLog.js';
+import { resourceNamedAfter } from '../src/booking/resources.js';
 import { resolveBookingSettings, isBookingEditor } from '../src/booking/settings.js';
 import { isPermittedBookingWrite, runWithBookingWritePermit } from '../src/booking/writePermit.js';
 import { appointmentRow, SITE_CLIENT, startFakeBookingSite, type FakeBookingSite } from './support/fake-booking-site.js';
@@ -14,7 +15,7 @@ import { REMOTE_SERVER_ENV } from './support/auth-setup.js';
 import { buildStubEnv } from './support/mindbody-stub.js';
 
 const EDITOR = 'editor@example.com';
-const NEW_BOOKING = { clientId: SITE_CLIENT, staffId: 7, locationId: 1, sessionTypeId: 31, startDateTime: '2099-03-10T14:00' };
+const NEW_BOOKING = { clientId: SITE_CLIENT, staffId: 7, locationId: 1, sessionTypeId: 31, startDateTime: '2099-03-10T14:00', resourceId: 21 };
 
 describe('approved people setting', () => {
   const remote = { deployment: 'remote', credential: 'oauth' } as const;
@@ -111,7 +112,7 @@ describe('booking changes against a fake Mindbody, on a read-only client', () =>
   it('previews a booking by name without saving, then books it once with no email and no payment', async () => {
     const { preview: shown, confirmationCode } = await preview('addAppointment', NEW_BOOKING);
     expect(shown).toMatchObject({
-      client: 'Test Client', service: 'Colour', staff: 'Ada Stylist', location: 'Main', startDateTime: '2099-03-10T14:00:00',
+      client: 'Test Client', service: 'Colour', staff: 'Ada Stylist', location: 'Main', resource: 'Chair 9 ( Bea Stylist/Cy)', startDateTime: '2099-03-10T14:00:00',
       otherAppointmentsThatDay: [{ appointmentId: 501, service: 'Cut' }],
     });
     expect(shown).not.toHaveProperty('warning');
@@ -120,7 +121,7 @@ describe('booking changes against a fake Mindbody, on a read-only client', () =>
 
     expect(await changes.handle(EDITOR, 'addAppointment', { ...NEW_BOOKING, confirmationCode })).toMatchObject({ success: true, saved: true });
     expect(realWrites()).toEqual([
-      { path: '/appointment/addappointment', body: expect.objectContaining({ SendEmail: false, ApplyPayment: false, StaffId: 7 }) },
+      { path: '/appointment/addappointment', body: expect.objectContaining({ SendEmail: false, ApplyPayment: false, StaffId: 7, ResourceIds: [21] }) },
     ]);
     expect(entries.map(({ stage, caller, appointmentIds }) => [stage, caller, appointmentIds])).toEqual([
       ['started', EDITOR, []],
@@ -200,6 +201,8 @@ describe('booking changes against a fake Mindbody, on a read-only client', () =>
       ['addAppointment', { ...NEW_BOOKING, startDateTime: '2099-02-30T10:00' }, 'startDateTime must be'],
       ['addAppointment', { ...NEW_BOOKING, startDateTime: '2099-03-10T10:00+08:00' }, 'startDateTime must be'],
       ['addAppointment', { ...NEW_BOOKING, staffId: 99 }, 'Staff member 99 was not found'],
+      ['addAppointment', { ...NEW_BOOKING, resourceId: 99 }, 'Resource 99 was not found'],
+      ['addAppointment', { ...NEW_BOOKING, resourceId: '21' }, 'resourceId must be'],
       ['addAppointment', { ...NEW_BOOKING, clientId: 'C-404' }, 'client was not found'],
       ['addAppointment', { ...NEW_BOOKING, applyPayment: true }, 'applyPayment is not available'],
       ['addAppointment', { ...NEW_BOOKING, sendEmail: true }, 'sendEmail is not available'],
@@ -214,6 +217,110 @@ describe('booking changes against a fake Mindbody, on a read-only client', () =>
       expect(result).not.toHaveProperty('confirmationCode');
     }
     expect(site.writes).toEqual([]);
+  });
+
+  it('lists the chairs and rooms when Mindbody needs one and none was given', async () => {
+    const { resourceId: _none, ...withoutResource } = NEW_BOOKING;
+    const result = await changes.handle(EDITOR, 'addAppointment', withoutResource);
+    expect(result).toMatchObject({ success: false, saved: false });
+    expect(result.message).toContain('send it as resourceId. Options: 20 = Chair 8; 21 = Chair 9 ( Bea Stylist/Cy)');
+    expect(result).not.toHaveProperty('confirmationCode');
+    expect(realWrites()).toEqual([]);
+  });
+
+  it('warns when another client has the chair at that time, without naming them', async () => {
+    site.appointments.push(appointmentRow({
+      Id: 777, ClientId: 'C-2', Resources: [{ Id: 21, Name: 'Chair 9 ( Bea Stylist/Cy) ' }],
+      StartDateTime: '2099-03-10T13:30:00', EndDateTime: '2099-03-10T14:30:00',
+    }));
+    const { preview: shown } = await preview('addAppointment', NEW_BOOKING);
+    expect(shown!.resourceWarning).toContain('already booked');
+    expect(shown!.resourceAlreadyBookedThatDay).toEqual([{ startDateTime: '2099-03-10T13:30:00', endDateTime: '2099-03-10T14:30:00' }]);
+    expect(JSON.stringify(shown)).not.toContain('C-2');
+    const { preview: later } = await preview('addAppointment', { ...NEW_BOOKING, startDateTime: '2099-03-10T14:30' });
+    expect(later).not.toHaveProperty('resourceWarning');
+  });
+
+  it('refuses to confirm when the chair was booked after the preview', async () => {
+    const { confirmationCode } = await preview('addAppointment', NEW_BOOKING);
+    site.appointments.push(appointmentRow({
+      Id: 777, ClientId: 'C-2', Resources: [{ Id: 21, Name: 'Chair 9 ( Bea Stylist/Cy) ' }],
+      StartDateTime: '2099-03-10T14:00:00', EndDateTime: '2099-03-10T15:00:00',
+    }));
+    const result = await changes.handle(EDITOR, 'addAppointment', { ...NEW_BOOKING, confirmationCode });
+    expect(result.message).toContain('changed since the preview');
+    expect(realWrites()).toEqual([]);
+  });
+
+  it('uses the chair named after the stylist when none is given, and logs it', async () => {
+    const { resourceId: _none, ...booking } = { ...NEW_BOOKING, staffId: 8 };
+    const { preview: shown, confirmationCode } = await preview('addAppointment', booking);
+    expect(shown).toMatchObject({ resource: 'Chair 9 ( Bea Stylist/Cy)', resourceNote: expect.stringContaining('Bea Stylist') });
+    expect(await changes.handle(EDITOR, 'addAppointment', { ...booking, confirmationCode })).toMatchObject({ saved: true });
+    expect(realWrites()[0].body.ResourceIds).toEqual([21]);
+    expect(entries[0].change).toMatchObject({ resourceId: 21 });
+  });
+
+  it("asks for a chair when the stylist's own one is taken for any part of the service", async () => {
+    site.appointments.push(appointmentRow({
+      Id: 777, ClientId: 'C-2', Resources: [{ Id: 21, Name: 'Chair 9 ( Bea Stylist/Cy) ' }],
+      StartDateTime: '2099-03-10T15:00:00', EndDateTime: '2099-03-10T16:00:00',
+    }));
+    const { resourceId: _none, ...booking } = { ...NEW_BOOKING, staffId: 8 };
+    const refusal = await changes.handle(EDITOR, 'addAppointment', booking);
+    expect(refusal).toMatchObject({ success: false, saved: false });
+    expect(refusal.message).toContain('already booked at this time. Ask the person which chair');
+    expect(site.writes).toEqual([]);
+    await preview('addAppointment', { ...booking, startDateTime: '2099-03-10T13:30' });
+    await preview('addAppointment', { ...booking, resourceId: 20 });
+  });
+
+  it('adds no chair to a service that does not need one, but uses one that is named', async () => {
+    const { resourceId: _none, ...booking } = { ...NEW_BOOKING, staffId: 8, sessionTypeId: 32 };
+    const { preview: shown } = await preview('addAppointment', booking);
+    expect(shown!.resource).toBeUndefined();
+    expect(shown).not.toHaveProperty('resourceAlreadyBookedThatDay');
+    expect(site.writes.at(-1)!.body).not.toHaveProperty('ResourceIds');
+    await preview('addAppointment', { ...booking, resourceId: 21 });
+    expect(site.writes.at(-1)!.body.ResourceIds).toEqual([21]);
+  });
+
+  it('only warns when a service that needs no chair moves to a time its chair is taken', async () => {
+    site.appointments[0].SessionTypeId = 32;
+    site.appointments.push(appointmentRow({ Id: 777, ClientId: 'C-2', StartDateTime: '2099-03-11T15:00:00', EndDateTime: '2099-03-11T16:00:00' }));
+    const move = { clientId: SITE_CLIENT, appointmentId: 501, startDateTime: '2099-03-11T15:00', staffId: 8 };
+    const { preview: shown } = await preview('updateAppointment', move);
+    expect(shown).toMatchObject({ resourceWarning: expect.any(String), resourceReminder: expect.any(String) });
+    expect(site.writes.at(-1)!.body).not.toHaveProperty('ResourceIds');
+  });
+
+  it('matches a chair to a stylist by whole words, and only when exactly one matches', () => {
+    const names = new Map([[1, 'Room A (Fei/Elizabeth)'], [2, 'Chair 2 (Fei / Michael)'], [3, 'Chair 13 (Chrissie)'], [4, 'Chair 8 (Rex)']]);
+    expect(resourceNamedAfter('Rex', names)).toBe(4);
+    expect(resourceNamedAfter('Michael ', names)).toBe(2);
+    for (const name of ['Fei', 'Chris', 'Mabel', '']) expect(resourceNamedAfter(name, names)).toBeUndefined();
+  });
+
+  it('keeps the chair on a move, and asks for another when it is taken', async () => {
+    const move = { clientId: SITE_CLIENT, appointmentId: 501, startDateTime: '2099-03-11T15:00' };
+    const { preview: shown } = await preview('updateAppointment', move);
+    expect(shown).toMatchObject({ now: { resource: 'Chair 8' }, resourceAlreadyBookedThatDay: [] });
+    expect(site.writes.at(-1)!.body).not.toHaveProperty('ResourceIds');
+    site.appointments.push(appointmentRow({
+      Id: 777, ClientId: 'C-2', StartDateTime: '2099-03-11T15:30:00', EndDateTime: '2099-03-11T16:30:00',
+    }));
+    expect((await changes.handle(EDITOR, 'updateAppointment', move)).message).toContain('Chair 8 is already booked');
+    await preview('updateAppointment', { ...move, resourceId: 21 });
+    expect(site.writes.at(-1)!.body.ResourceIds).toEqual([21]);
+  });
+
+  it("switches to the new stylist's chair, or says the old one stays when there is none", async () => {
+    const { preview: toBea } = await preview('updateAppointment', { clientId: SITE_CLIENT, appointmentId: 501, staffId: 8 });
+    expect(toBea).toMatchObject({ changes: { staff: 'Bea Stylist', resource: 'Chair 9 ( Bea Stylist/Cy)' } });
+    expect(site.writes.at(-1)!.body.ResourceIds).toEqual([21]);
+    site.appointments[0].StaffId = 8;
+    const { preview: toAda } = await preview('updateAppointment', { clientId: SITE_CLIENT, appointmentId: 501, staffId: 7 });
+    expect(toAda!.resourceReminder).toContain('chair or room stays');
   });
 
   it('gives no code when Mindbody refuses the dry run', async () => {
