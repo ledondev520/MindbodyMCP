@@ -54,7 +54,7 @@ describe("Gate 8 staged .env guard", () => {
   const STUB_BUN = "stub-bin/bun";
   const guardLine = (dir: string): string => {
     chmodSync(join(dir, STUB_BUN), 0o755);
-    const { output } = run(["bash", "-c", 'PATH="$PWD/stub-bin:$PATH" bash scripts/check-gates.sh'], dir);
+    const { output } = run(["bash", "-c", 'PATH="$PWD/stub-bin:$PATH" bash scripts/check-gates.sh | sed "/staged .env guard  /q"'], dir);
     return output.split("\n").find((line) => /^(PASS|FAIL) +Gate 8 +staged \.env guard/.test(line)) ?? output;
   };
   const files = { [STUB_BUN]: "#!/usr/bin/env bash\nexit 0\n", ".env.production": "placeholder\n", "notes.txt": "notes\n" };

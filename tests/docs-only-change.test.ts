@@ -111,7 +111,9 @@ describe("docs-only-change matcher", () => {
   });
 });
 
-describe("ci-code-changed.sh end to end", () => {
+const describeWhereCiRunsIt = describe.skipIf(process.platform === "win32");
+
+describeWhereCiRunsIt("ci-code-changed.sh end to end", () => {
   it("prints code=false for README.md plus an image", () => {
     withRepo((dir) => {
       const base = git(dir, "rev-parse", "HEAD");
@@ -163,7 +165,7 @@ describe("ci-code-changed.sh end to end", () => {
   });
 });
 
-describe("ci-code-changed.sh and open pull requests", () => {
+describeWhereCiRunsIt("ci-code-changed.sh and open pull requests", () => {
   const codeChange = (extra: Record<string, string>): string => {
     let output = "";
     withRepo((dir) => {

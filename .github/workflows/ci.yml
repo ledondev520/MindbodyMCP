@@ -130,6 +130,17 @@ jobs:
       - name: Keep LF line endings
         run: git config --global core.autocrlf input
 
+      # The suite spawns hundreds of processes in temporary folders, and the
+      # runner's C: drive is slower than the drive that holds the workspace.
+      - name: Keep temporary files and the Bun cache on the workspace drive
+        shell: bash
+        run: |
+          {
+            echo "TEMP=$RUNNER_TEMP"
+            echo "TMP=$RUNNER_TEMP"
+            echo "BUN_INSTALL_CACHE_DIR=$RUNNER_TEMP\\bun-cache"
+          } >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v7
         with:
           # Review gate G1 reads the history of deleted files.
