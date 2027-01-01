@@ -32,7 +32,7 @@ afterEach(() => {
 
 function httpServer(respond: (hit: number) => Response) {
   const state = { hits: 0 };
-  const server = Bun.serve({ port: 0, fetch: () => respond(++state.hits) });
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => respond(++state.hits) });
   servers.push(server);
   return { state, url: `http://127.0.0.1:${server.port}` };
 }
@@ -91,6 +91,7 @@ describe("MindbodyApiClient.request — a POST is replayed only once and only af
   it("does not replay a POST the server applied before it returned 500", async () => {
     const applied: unknown[] = [];
     const server = Bun.serve({
+      hostname: "127.0.0.1",
       port: 0,
       fetch: async (req) => {
         applied.push(await req.json());
@@ -160,6 +161,7 @@ describe("MindbodyApiClient.request - a DELETE is a write: never replayed after 
   it("sends the query parameters: ClientId and ContactLogId", async () => {
     let seenUrl = "";
     const server = Bun.serve({
+      hostname: "127.0.0.1",
       port: 0,
       fetch: (req) => {
         seenUrl = req.url;
