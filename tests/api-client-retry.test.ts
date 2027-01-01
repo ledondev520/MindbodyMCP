@@ -32,7 +32,7 @@ afterEach(() => {
 
 function httpServer(respond: (hit: number) => Response) {
   const state = { hits: 0 };
-  const server = Bun.serve({ port: 0, fetch: () => respond(++state.hits) });
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => respond(++state.hits) });
   servers.push(server);
   return { state, url: `http://127.0.0.1:${server.port}` };
 }
@@ -68,6 +68,18 @@ describe("MindbodyApiClient.request — GET retry is unchanged", () => {
     expect(state.hits).toBe(4);
   });
 
+  it("keeps another worker's loopback 401 server from shadowing the 502 stub on the same port", async () => {
+    const { state, url } = httpServer(() => json(502, {}));
+    const { hostname, port } = new URL(url);
+    try {
+      servers.push(Bun.serve({ hostname, port: Number(port), fetch: () => json(401, {}) }));
+    } catch (error) {
+      if (!["EADDRINUSE", "EACCES"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+    }
+    await expect(client(url).get("/x")).rejects.toThrow(/^API Error: 502/);
+    expect(state.hits).toBe(4);
+  });
+
   it("retries a lost response", async () => {
     const { state, url } = await droppingServer();
     await expect(client(url).get("/x")).rejects.toThrow(/^Network Error/);
@@ -91,6 +103,7 @@ describe("MindbodyApiClient.request — a POST is replayed only once and only af
   it("does not replay a POST the server applied before it returned 500", async () => {
     const applied: unknown[] = [];
     const server = Bun.serve({
+      hostname: "127.0.0.1",
       port: 0,
       fetch: async (req) => {
         applied.push(await req.json());
@@ -160,6 +173,7 @@ describe("MindbodyApiClient.request - a DELETE is a write: never replayed after 
   it("sends the query parameters: ClientId and ContactLogId", async () => {
     let seenUrl = "";
     const server = Bun.serve({
+      hostname: "127.0.0.1",
       port: 0,
       fetch: (req) => {
         seenUrl = req.url;
