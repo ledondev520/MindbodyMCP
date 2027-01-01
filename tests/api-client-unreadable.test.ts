@@ -24,6 +24,7 @@ afterEach(() => {
 function serve(respond: () => Response) {
   const state = { hits: 0, urls: [] as string[], rawBodies: [] as string[] };
   const server = Bun.serve({
+    hostname: "127.0.0.1",
     port: 0,
     async fetch(request) {
       const rawBody = await request.text();
