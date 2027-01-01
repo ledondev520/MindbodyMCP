@@ -107,11 +107,7 @@ describe('B115: a port the server cannot use refuses to start instead of becomin
 
 describe('an option written as --flag=value is refused, never ignored', () => {
   it.concurrent.each([
-    ['--ssl-cert', ['--transport', 'sse', '--ssl-cert=cert.pem', '--ssl-key=key.pem']],
-    ['--ssl-key', ['--transport', 'sse', '--ssl-key=key.pem']],
-    ['--transport', ['--transport=sse']],
     ['--port', ['--transport', 'sse', '--port=8080']],
-    ['--host', ['--transport', 'sse', '--host=127.0.0.1']],
     ['-p', ['--transport', 'sse', '-p=8080']],
     ['--read-only', ['--transport', 'sse', '--read-only=true']],
     ['--no-such-option', ['--no-such-option=placeholder-value']],

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { sandboxEnv } from "../scripts/dev-sandbox.js";
+import { shutdownConnection } from "./support/close-stdio.js";
 import { STUB_FIXTURES } from "./support/mindbody-stub.js";
 
 setDefaultTimeout(30_000);
@@ -17,14 +18,12 @@ describe("the sandbox launcher", () => {
   it("starts a server that answers an MCP client over stdio", async () => {
     const client = new Client({ name: "dev-sandbox-test", version: "0.0.0" });
     const launcher = join(import.meta.dir, "..", "scripts", "dev-sandbox.ts");
+    const transport = new StdioClientTransport({ command: process.execPath, args: ["run", launcher], env: CREDENTIALS, stderr: "pipe" });
     try {
-      await client.connect(
-        new StdioClientTransport({ command: process.execPath, args: ["run", launcher], env: CREDENTIALS, stderr: "pipe" }),
-        { timeout: 15_000 },
-      );
+      await client.connect(transport, { timeout: 15_000 });
       expect((await client.listTools()).tools.length).toBeGreaterThan(0);
     } finally {
-      await client.close();
+      await shutdownConnection(client, transport);
     }
   }, 20_000);
 });

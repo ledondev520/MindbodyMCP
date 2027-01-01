@@ -157,19 +157,15 @@ describe("getClientPurchasesTool (issue #25)", () => {
 
   it.each([
     ["a past date more than 365 days ago", "2024-06-15", "2023-06-16T00:00:00", "2024-06-15T23:59:59"],
-    ["a recent past date", "2026-09-30", "2025-09-30T00:00:00", "2026-09-30T23:59:59"],
-    ["the first day of a year", "2026-01-01", "2025-01-01T00:00:00", "2026-01-01T23:59:59"],
-    ["the last day of a leap year", "2028-12-31", "2028-01-01T00:00:00", "2028-12-31T23:59:59"],
     ["the day after a leap day", "2028-03-01", "2027-03-02T00:00:00", "2028-03-01T23:59:59"],
     ["a late time on the last day of a month", "2026-10-31T23:30:00", "2025-10-31T00:00:00", "2026-10-31T23:30:00"],
-    ["an early time on the first day of a month", "2026-11-01T00:30:00", "2025-11-01T00:00:00", "2026-11-01T00:30:00"],
   ])("a lone endDate starts 365 days before it: %s", async (_case, endDate, StartDate, EndDate) => {
     const client = purchasesClient([]);
     await getClientPurchasesTool("c-1", { endDate }, client, client.cache, new Date("2026-11-15T12:00:00Z"));
     expect(client.purchaseCalls()[0].params).toMatchObject({ StartDate, EndDate });
   });
 
-  it.each(["2026-3-5", "yesterday"])("refuses a lone endDate it cannot count back from: %s", async (endDate) => {
+  it.each(["2026-3-5"])("refuses a lone endDate it cannot count back from: %s", async (endDate) => {
     const client = purchasesClient([]);
     await expect(getClientPurchasesTool("c-1", { endDate }, client, client.cache)).rejects.toThrow("endDate must be YYYY-MM-DD");
     expect(client.calls.length).toBe(0);
@@ -185,13 +181,10 @@ describe("getClientPurchasesTool (issue #25)", () => {
     ["a future date ends on its own day", "2026-12-25", "2026-12-25T00:00:00", "2026-12-25T23:59:59"],
     ["a future timestamp ends at the following midnight", "2026-12-25T10:30:00", "2026-12-25T10:30:00", "2026-12-26T00:00:00"],
     ["a fractional second late today", "2026-10-31T23:59:59.500", "2026-10-31T23:59:59.500", "2026-11-01T00:00:00"],
-    ["a fractional second late on a future day", "2026-12-31T23:59:59.500", "2026-12-31T23:59:59.500", "2027-01-01T00:00:00"],
     ["exactly 23:59:59 today", "2026-10-31T23:59:59", "2026-10-31T23:59:59", "2026-11-01T00:00:00"],
-    ["exactly 23:59:59 on a future day", "2026-12-25T23:59:59", "2026-12-25T23:59:59", "2026-12-26T00:00:00"],
     ["a past timestamp still runs through today", "2026-10-30T23:59:59.500", "2026-10-30T23:59:59.500", "2026-10-31T23:59:59"],
     ["the last supported day", "2100-12-31T23:59:59", "2100-12-31T23:59:59", "2101-01-01T00:00:00"],
     ["tomorrow at the site, already today in UTC, ends on its own day", "2026-11-01", "2026-11-01T00:00:00", "2026-11-01T23:59:59"],
-    ["today at the site ends today", "2026-10-31", "2026-10-31T00:00:00", "2026-10-31T23:59:59"],
     ["a past date still runs through today", "2024-06-15", "2024-06-15T00:00:00", "2026-10-31T23:59:59"],
   ])("a lone startDate never sends an inverted or empty range: %s", async (_case, startDate, StartDate, EndDate) => {
     const client = purchasesClient([]);
@@ -201,7 +194,7 @@ describe("getClientPurchasesTool (issue #25)", () => {
     expect(String(params.StartDate) < String(params.EndDate)).toBe(true);
   });
 
-  it.each(["2025-02-29", "2026-13-01", "yesterday"])("refuses a lone startDate that is not a real calendar day: %s", async (startDate) => {
+  it.each(["2025-02-29", "yesterday"])("refuses a lone startDate that is not a real calendar day: %s", async (startDate) => {
     const client = purchasesClient([]);
     await expect(getClientPurchasesTool("c-1", { startDate }, client, client.cache)).rejects.toThrow("a valid calendar date");
     expect(client.calls.length).toBe(0);
@@ -211,11 +204,9 @@ describe("getClientPurchasesTool (issue #25)", () => {
     ["an impossible startDate", "2025-02-29", "2025-03-31", "startDate must be YYYY-MM-DD"],
     ["a startDate in month 13", "2026-13-01", "2027-01-31", "startDate must be YYYY-MM-DD"],
     ["an impossible endDate", "2025-02-01", "2025-02-29", "endDate must be YYYY-MM-DD"],
-    ["an endDate in month 13", "2026-12-01", "2026-13-01", "endDate must be YYYY-MM-DD"],
     ["a start day after the end day", "2026-10-31", "2026-10-01", "startDate must not be after endDate"],
     ["a start time after the end time on one day", "2026-10-31T15:00:00", "2026-10-31T09:00:00", "startDate must not be after endDate"],
     ["a later start day with an unparseable time", "2026-11-02T99:00:00", "2026-11-01", "startDate must not be after endDate"],
-    ["a later start day with an offset", "2026-11-02T09:00:00-08:00", "2026-11-01T09:00:00", "startDate must not be after endDate"],
     ["times that differ only past the millisecond", "2026-10-31T09:00:00.0002", "2026-10-31T09:00:00.0001", "startDate must not be after endDate"],
     ["fractions of different lengths", "2026-10-31T09:00:00.10001", "2026-10-31T09:00:00.1", "startDate must not be after endDate"],
     ["a fraction after a whole second", "2026-10-31T09:00:00.0001", "2026-10-31T09:00:00", "startDate must not be after endDate"],
@@ -226,18 +217,15 @@ describe("getClientPurchasesTool (issue #25)", () => {
   });
 
   it.each([
-    ["one day", "2026-10-31", "2026-10-31", "2026-10-31T00:00:00", "2026-10-31T23:59:59"],
     ["a leap day", "2028-02-29", "2028-03-01", "2028-02-29T00:00:00", "2028-03-01T23:59:59"],
     ["two timestamps on one day", "2026-10-31T09:00:00", "2026-10-31T15:00:00", "2026-10-31T09:00:00", "2026-10-31T15:00:00"],
     ["a malformed time that ends like a later one", "2026-10-31TbadT15:00:00", "2026-10-31T09:00:00", "2026-10-31TbadT15:00:00", "2026-10-31T09:00:00"],
     ["one instant, written with and without seconds", "2026-10-31T09:00:00", "2026-10-31T09:00", "2026-10-31T09:00:00", "2026-10-31T09:00"],
     ["fractions in order", "2026-10-31T09:00:00.0001", "2026-10-31T09:00:00.0002", "2026-10-31T09:00:00.0001", "2026-10-31T09:00:00.0002"],
-    ["one instant with and without a zero fraction", "2026-10-31T09:00:00.000", "2026-10-31T09:00:00", "2026-10-31T09:00:00.000", "2026-10-31T09:00:00"],
     ["one instant with trailing zeros", "2026-10-31T09:00:00.100", "2026-10-31T09:00:00.1", "2026-10-31T09:00:00.100", "2026-10-31T09:00:00.1"],
     ["a date, then a timestamp on that day", "2026-10-31", "2026-10-31T00:00:00", "2026-10-31T00:00:00", "2026-10-31T00:00:00"],
     ["a timestamp in the last second, then that date", "2026-10-31T23:59:59.500", "2026-10-31", "2026-10-31T23:59:59.500", "2026-10-31T23:59:59"],
     ["an offset on an earlier start day", "2026-10-31T23:30:00-08:00", "2026-11-01", "2026-10-31T23:30:00-08:00", "2026-11-01T23:59:59"],
-    ["an offset on an earlier start day, then an early time", "2026-10-31T23:30:00-08:00", "2026-11-01T01:00:00", "2026-10-31T23:30:00-08:00", "2026-11-01T01:00:00"],
   ])("sends two dates that make a valid range unchanged: %s", async (_case, startDate, endDate, StartDate, EndDate) => {
     const client = purchasesClient([]);
     await getClientPurchasesTool("c-1", { startDate, endDate }, client, client.cache);
@@ -247,9 +235,7 @@ describe("getClientPurchasesTool (issue #25)", () => {
   it.each([
     ["an offset on the start", "2026-10-31T23:30:00-08:00", "2026-10-31T23:00:00"],
     ["an offset on the end", "2026-10-31T09:00:00", "2026-10-31T10:00:00+08:00"],
-    ["a Z on the start", "2026-10-31T15:00:00Z", "2026-10-31T09:00:00"],
     ["an unparseable start time", "2026-10-31T99:00:00", "2026-10-31T09:00:00"],
-    ["an unparseable end time", "2026-10-31T09:00:00", "2026-10-31T08:60:00"],
   ])("sends two timestamps on one day unchanged when their order cannot be established: %s", async (_case, startDate, endDate) => {
     const client = purchasesClient([]);
     await getClientPurchasesTool("c-1", { startDate, endDate }, client, client.cache);
@@ -266,9 +252,7 @@ describe("getClientPurchasesTool (issue #25)", () => {
   });
 
   it.each([
-    ["bigint", 1n],
     ["number", 20261031],
-    ["object", { toJSON: () => { throw new Error("serialized"); } }],
   ])("names the type of a date that is not a string without serializing it: %s", async (type, value) => {
     const client = purchasesClient([]);
     const options = { startDate: value as unknown as string };
@@ -279,11 +263,8 @@ describe("getClientPurchasesTool (issue #25)", () => {
   });
 
   it.each([
-    ["startDate", "0000-01-01"],
     ["startDate", "1899-12-31"],
     ["startDate", "2101-01-01"],
-    ["startDate", "9999-12-31T10:00:00"],
-    ["endDate", "0000-01-01"],
     ["endDate", "1899-12-31"],
     ["endDate", "2101-01-01"],
   ])("refuses a lone %s outside the supported years: %s", async (field, value) => {

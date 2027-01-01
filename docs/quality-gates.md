@@ -88,9 +88,8 @@ takes a few seconds and runs every automated gate that such a change can break:
   and flags (G1, G3), and G17, the only secret check on Markdown;
 - the test files that read Markdown: `tests/deployment-docs.test.ts`
   (`docs/CONFIGURATION.md`, `docs/SSE_DEPLOYMENT.md`),
-  `tests/deviation-records.test.ts` (`docs/API.md`), `tests/documented-parameters.test.ts`
-  (`docs/TOOLS.md` and `docs/API.md` against the tool schemas) and `tests/oauth-sign-in.test.ts` (sentences pinned in
-  `README.md` and `docs/AUTH.md`). They run with coverage off
+  `tests/deviation-records.test.ts` (`docs/API.md`) and `tests/documented-parameters.test.ts`
+  (`docs/TOOLS.md` and `docs/API.md` against the tool schemas). They run with coverage off
   (`scripts/docs-gates.bunfig.toml`), because the per-file threshold is only
   meaningful for the whole suite. A new test that reads Markdown must be added to
   the script; `tests/docs-only-change.test.ts` fails otherwise.
@@ -439,7 +438,7 @@ in [Review-blocker gates (Phase 1)](#review-blocker-gates-phase-1) above.
     `src/api/auth.ts` and `src/api/client.ts`, the two lowest-covered files.
 
   **Test files run in parallel worker processes.** `bun run test` is
-  `bun test ./tests --parallel=8 --timeout 30000`, and the runner calls it. Each
+  `bun test ./tests --parallel=8 --timeout 30000`; the runner and both CI test jobs call it. Each
   file gets its own global scope, so a test must not rely on state another file
   left behind. The worker count is fixed at 8 rather than one per CPU thread,
   because several worktrees often run the gates at once. The 30s per-test limit

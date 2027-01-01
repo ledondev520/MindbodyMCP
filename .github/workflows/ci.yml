@@ -106,7 +106,7 @@ jobs:
         run: bun run typecheck
         
       - name: Run tests
-        run: bun test
+        run: bun run test
         
       # Known gap: there is no gate that exercises the tool layer end to end
       # (calling a tool against the Mindbody API). It needs credentials, so it

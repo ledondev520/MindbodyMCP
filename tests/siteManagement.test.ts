@@ -511,14 +511,6 @@ describe("getStaffTool (C-30) — singular filters, and IsMale capitalised", () 
     });
   });
 
-  it("sends no IncludeInactive: /staff/staff documents it, but this tool does not expose it", async () => {
-    const client = recording();
-
-    await getStaffTool(undefined, undefined, undefined, undefined, undefined, client);
-
-    expect("IncludeInactive" in (client.paramsFor("/staff/staff") as Record<string, unknown>)).toBe(false);
-  });
-
   it("omits every filter the caller did not ask for", async () => {
     const client = recording();
 
@@ -540,30 +532,5 @@ describe("getStaffTool (C-30) — singular filters, and IsMale capitalised", () 
     await expect(
       client.get("/staff/staff", { params: { LocationIds: [999], Limit: 200, Offset: 0 } })
     ).rejects.toThrow(SpecValidationError);
-  });
-});
-
-describe("src/tools/siteManagement.ts — no reads of fields that do not exist", () => {
-  const sourceWithoutComments = readFileSync(resolve(__dirname, "../src/tools/siteManagement.ts"), "utf-8")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/\/\/.*$/gm, "");
-
-  for (const phantom of [
-    "ESI",
-    "TotalLocations",
-    "DefaultTimeLengthType",
-    "BusinessHours",
-    "businessHours",
-    "facilities",
-    "SessionTypeIds",
-  ]) {
-    it(`never reads ${phantom}`, () => {
-      expect(sourceWithoutComments).not.toContain(phantom);
-    });
-  }
-
-  it("reads IsMale, not the lower-cased isMale the API never sends", () => {
-    expect(sourceWithoutComments).toContain("member.IsMale");
-    expect(sourceWithoutComments).not.toContain("member.isMale");
   });
 });

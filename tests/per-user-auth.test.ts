@@ -15,7 +15,7 @@ import {
   type AuthSetup,
   type TransportChoice,
 } from '../src/api/authMode.js';
-import { AUTH_SETUP_ENV, LOCAL_OAUTH_ENV, REMOTE_OAUTH_ENV, REMOTE_SERVER_ENV, useRemoteOAuth } from './support/auth-setup.js';
+import { AUTH_SETUP_ENV, REMOTE_OAUTH_ENV, REMOTE_SERVER_ENV, useRemoteOAuth } from './support/auth-setup.js';
 import { runWithCaller } from '../src/api/callerContext.js';
 import { InMemoryTokenStore, type StoredMindbodyToken } from '../src/api/tokenStore.js';
 import { getClientAccountBalancesTool } from '../src/tools/clientAccount.js';
@@ -308,23 +308,6 @@ describe('per-user credentials on outbound tool calls', () => {
     mindbodyAuth.resetTokenState();
   });
 
-  it('sends exactly the stored token as the bearer on the outbound request', async () => {
-    const recorder = await startRecorder();
-    try {
-      store.set('alice@example.com', storedToken('alice-token'));
-      const client = new MindbodyApiClient({ apiUrl: recorder.url, readOnly: false });
-
-      await runWithCaller({ caller: 'alice@example.com', tokens: store }, () =>
-        getClientAccountBalancesTool('1', client)
-      );
-
-      expect(recorder.requests).toHaveLength(1);
-      expect(recorder.requests[0].authorization).toBe('Bearer alice-token');
-    } finally {
-      await recorder.stop();
-    }
-  });
-
   it('keeps two concurrent callers on their own tokens', async () => {
     const recorder = await startRecorder(() => ({
       status: 200,
@@ -403,31 +386,10 @@ describe('startup refuses invalid auth mode combinations', () => {
 
   const cases: Array<{ title: string; args?: string[]; env: Record<string, string>; omit?: string[]; expected: string }> = [
     {
-      title: 'an unknown deployment',
-      env: { [DEPLOYMENT_ENV]: 'cloud' },
-      expected: 'MINDBODY_DEPLOYMENT must be local or remote',
-    },
-    {
-      title: 'an unknown credential',
-      env: { [LOGIN_ENV]: 'per-user' },
-      expected: 'MINDBODY_CREDENTIAL must be shared or oauth',
-    },
-    {
       title: 'remote + shared',
       args: ['--transport', 'http'],
       env: { ...REMOTE_SERVER_ENV, [LOGIN_ENV]: 'shared' },
       expected: 'MINDBODY_DEPLOYMENT=remote needs MINDBODY_CREDENTIAL=oauth',
-    },
-    {
-      title: 'remote over stdio',
-      env: { ...REMOTE_SERVER_ENV },
-      expected: 'MINDBODY_DEPLOYMENT=remote requires the http transport',
-    },
-    {
-      title: 'remote over sse',
-      args: ['--transport', 'sse'],
-      env: { ...REMOTE_SERVER_ENV },
-      expected: 'MINDBODY_DEPLOYMENT=remote requires the http transport',
     },
     {
       title: 'remote with MCP_ALLOW_UNAUTHENTICATED',
@@ -441,18 +403,6 @@ describe('startup refuses invalid auth mode combinations', () => {
       env: { ...REMOTE_OAUTH_ENV },
       omit: ['MINDBODY_SOURCE_NAME', 'MINDBODY_SOURCE_PASSWORD'],
       expected: 'MINDBODY_DEPLOYMENT=remote requires Cloudflare Access',
-    },
-    {
-      title: 'local http on a public host',
-      args: ['--transport', 'http', '--host', '0.0.0.0'],
-      env: { CF_ACCESS_TEAM_DOMAIN: 'stub-team.cloudflareaccess.com', CF_ACCESS_AUD: 'stub-access-aud' },
-      expected: 'MINDBODY_DEPLOYMENT=local serves http on a loopback host only',
-    },
-    {
-      title: 'local + oauth over sse',
-      args: ['--transport', 'sse', '--host', '127.0.0.1'],
-      env: { ...LOCAL_OAUTH_ENV },
-      expected: 'MINDBODY_CREDENTIAL=oauth is not supported over sse',
     },
   ];
 

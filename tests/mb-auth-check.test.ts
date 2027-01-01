@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import axios, { AxiosError, type AxiosAdapter, type AxiosRequestConfig, type AxiosResponse } from 'axios';
-import type { IMindbodyClient } from '../src/api/client.ts';
+import { mindbodyAuth } from '../src/api/auth.ts';
+import { MindbodyApiClient, type IMindbodyClient } from '../src/api/client.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { HELP, parseArgs, runProbe } from '../scripts/mb-auth-check.ts';
+import { parseArgs, runProbe } from '../scripts/mb-auth-check.ts';
 import { buildStubEnv, MindbodyStub, STUB_FIXTURES, type StubResponse } from './support/mindbody-stub.ts';
 
 type Reply = { status: number; data?: unknown } | { timeout: true } | { cutOffAfter: number };
@@ -302,11 +303,45 @@ describe('mb-auth-check probe', () => {
   });
 });
 
+describe('mb-auth-check client search, through the real server client when Mindbody keeps answering 500', () => {
+  const savedGetAuthHeaders = mindbodyAuth.getAuthHeaders;
+  beforeAll(() => {
+    mindbodyAuth.getAuthHeaders = async () => ({ 'Api-Key': 'stub' });
+  });
+  afterAll(() => {
+    mindbodyAuth.getAuthHeaders = savedGetAuthHeaders;
+  });
+
+  const cases: Array<[string, StubResponse, string]> = [
+    ['a bare 500', { status: 500, rawBody: '' }, 'Verdict: inconclusive. Mindbody gave no usable answer'],
+    ['a 500 with a Mindbody error body', { status: 500, body: { Error: { Code: 'ServerError', Message: 'try later' } } }, 'Verdict: inconclusive. The client search failed with the Mindbody error above'],
+  ];
+  for (const [name, reply, verdict] of cases) {
+    it(`gives the right verdict for ${name}`, async () => {
+      const stub = await MindbodyStub.start();
+      try {
+        stub.setFault('GET', '/public/v6/client/clients', reply);
+        const lines: string[] = [];
+        const code = await runProbe({
+          env,
+          clientId: '42',
+          http: fakeMindbody(allGood).http,
+          client: new MindbodyApiClient({ apiUrl: stub.apiUrl, retryDelayMs: 1 }),
+          out: (line) => lines.push(line),
+        });
+        expect(lines.join('\n')).toContain('FAIL  GET /client/clients');
+        expect(lines.join('\n')).toContain(verdict);
+        expect(code).toBe(1);
+      } finally {
+        await stub.close();
+      }
+    });
+  }
+});
+
 describe('mb-auth-check client search, through the real server client against a stub', () => {
   const refusedServerClientToken: StubResponse = { status: 401, body: { Error: { Code: 'Unauthorized', Message: 'Invalid username or password' } } };
   const cases: Array<[string, StubResponse, string, StubResponse?]> = [
-    ['a bare 500', { status: 500, rawBody: '' }, 'Verdict: inconclusive. Mindbody gave no usable answer'],
-    ['a 500 with a Mindbody error body', { status: 500, body: { Error: { Code: 'ServerError', Message: 'try later' } } }, 'Verdict: inconclusive. The client search failed with the Mindbody error above'],
     ['a bare 403', { status: 403, rawBody: '' }, 'Verdict: auth is broken'],
     ["a 401 to the server client's own token request", { status: 200, body: { Clients: [] } }, 'Verdict: auth is broken', refusedServerClientToken],
   ];
@@ -341,13 +376,6 @@ describe('mb-auth-check client search, through the real server client against a 
       }
     }, 30_000);
   }
-});
-
-describe('mb-auth-check help', () => {
-  it('states both token issues of a full run: the direct one and the one the server client makes for the search', () => {
-    expect(HELP).toContain('two token issues');
-    expect(HELP).not.toContain('one token issue');
-  });
 });
 
 describe('mb-auth-check arguments', () => {

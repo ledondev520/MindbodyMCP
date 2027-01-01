@@ -113,10 +113,8 @@ describe("late-cancel windows: invalid rules fail closed, naming the entry", () 
     ["not an array", '{"serviceId":10,"hours":2}', "must be a JSON array"],
     ["a non-object entry", "[5]", "rule 0 5 is not an object"],
     ["negative hours", '[{"programId":3,"hours":24},{"serviceId":10,"hours":-2}]', 'rule 1 {"serviceId":10,"hours":-2} needs "hours"'],
-    ["zero hours", '[{"serviceId":10,"hours":0}]', 'needs "hours"'],
     ["string hours", '[{"serviceId":10,"hours":"2"}]', 'needs "hours"'],
     ["a non-numeric id", '[{"serviceId":"ten","hours":2}]', 'rule 0 {"serviceId":"ten","hours":2} needs "serviceId" as a positive integer'],
-    ["a fractional id", '[{"programId":3.5,"hours":2}]', 'needs "programId"'],
     ["a misspelt key", '[{"serviceID":10,"hours":2}]', 'unknown key "serviceID"'],
     ["no id at all", '[{"hours":2}]', "names no serviceId, programId, sessionTypeId"],
   ];

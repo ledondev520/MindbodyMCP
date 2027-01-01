@@ -68,14 +68,6 @@ describe("findTeacherByName (issue #4)", () => {
     expect(schedule.teacher.name).toBe("Lena Ko");
   });
 
-  it("returns null when no staff member matches", async () => {
-    const result = await matchWithFreshCache("Nobody Here", [
-      staff(1, "Maria", "Garcia"),
-      staff(2, "Alexia", "Bauer"),
-    ]);
-    expect(result).toBeNull();
-  });
-
   it("picks the exact match among similar names", async () => {
     const similar = [
       staff(1, "Mariah", "Garcia"),

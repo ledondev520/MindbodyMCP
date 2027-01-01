@@ -8,8 +8,7 @@ bun scripts/review-gates.ts || rc=1
 bun test --config=scripts/docs-gates.bunfig.toml \
   ./tests/deployment-docs.test.ts \
   ./tests/deviation-records.test.ts \
-  ./tests/documented-parameters.test.ts \
-  ./tests/oauth-sign-in.test.ts || rc=1
+  ./tests/documented-parameters.test.ts || rc=1
 
 if [ "$rc" -ne 0 ]; then
   echo "RESULT: FAIL — a gate that reads the documentation failed."

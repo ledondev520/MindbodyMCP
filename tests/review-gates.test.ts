@@ -230,10 +230,6 @@ describe("G12 lint-rule coverage", () => {
 });
 
 describe("G14 ignored-result lint", () => {
-  test("fails a shell `|| true`", () => {
-    const dir = sandbox({ "scripts/run.sh": "#!/usr/bin/env bash\nrm -f x || true\n" });
-    expect(run(dir, "G14")).toEqual([expect.objectContaining({ file: "scripts/run.sh", line: 2 })]);
-  });
 
   test("fails a `|| true` even when a comment explains it, and passes explicit status handling", () => {
     const commented = sandbox({

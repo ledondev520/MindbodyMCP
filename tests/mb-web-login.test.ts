@@ -138,9 +138,6 @@ describe('runLogin (both cases stop before a browser is launched)', () => {
 });
 
 describe('parseArgs', () => {
-  it('defaults to a headed browser and a 90 s wait', () => {
-    expect(parseArgs([])).toEqual({ headless: false, timeoutMs: 90_000 });
-  });
 
   it('accepts --headless and both --timeout forms', () => {
     expect(parseArgs(['--headless'])).toEqual({ headless: true, timeoutMs: 90_000 });

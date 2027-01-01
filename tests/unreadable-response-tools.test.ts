@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { shutdownConnection } from "./support/close-stdio.js";
 import { MindbodyStub, buildStubEnv } from "./support/mindbody-stub.js";
 
 const CLIENTS_PATH = "/public/v6/client/clients";
@@ -34,11 +35,12 @@ const UNREADABLE_REPLIES = [
 let stub: MindbodyStub;
 let scratchDir: string;
 let client: Client;
+let transport: StdioClientTransport;
 
 beforeAll(async () => {
   scratchDir = mkdtempSync(join(tmpdir(), "mindbody-mcp-unreadable-"));
   stub = await MindbodyStub.start();
-  const transport = new StdioClientTransport({
+  transport = new StdioClientTransport({
     command: process.execPath,
     args: ["run", resolve(__dirname, "../src/index.ts")],
     cwd: scratchDir,
@@ -51,7 +53,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   try {
-    await client?.close();
+    await shutdownConnection(client, transport);
   } finally {
     await stub?.close();
     if (scratchDir) rmSync(scratchDir, { recursive: true, force: true });

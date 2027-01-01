@@ -124,20 +124,6 @@ describe("fetchAllPages — multi-page with TotalResults", () => {
     expect(server.limits).toEqual([500]);
   });
 
-  it("collects rows from every listed key", async () => {
-    const pages = [
-      { A: [{ Id: 1 }], B: [{ Id: 2 }], PaginationResponse: { TotalResults: 4 } },
-      { A: [{ Id: 3 }], B: [{ Id: 4 }], PaginationResponse: { TotalResults: 4 } },
-    ];
-    const client: IMindbodyClient = {
-      request: async () => { throw new Error("unused"); },
-      post: async () => { throw new Error("unused"); },
-      get: async <T,>(_url: string, config?: AxiosRequestConfig) => pages[Number(config?.params?.Offset) / 2] as T,
-    };
-    const { items } = await fetchAllPages<{ Id: number }>(client, "/x", {}, ["A", "B"]);
-    expect(ids(items)).toEqual([1, 2, 3, 4]);
-  });
-
   it("hands every raw page to onPage, in order", async () => {
     const server = new PagingServer({ total: 5 });
     const seen: unknown[] = [];

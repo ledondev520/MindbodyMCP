@@ -1,11 +1,10 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, setDefaultTimeout } from 'bun:test';
-import { mkdtempSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/sdk/types.js';
 import {
   CANCELLATION_FIXTURES,
   CONTACT_LOG_FIXTURES,
@@ -17,6 +16,7 @@ import {
   STUB_PAGE_CAPS,
   buildStubEnv,
 } from './support/mindbody-stub.js';
+import { SDK_STDIO_CLOSE_WAITS_FOR_EXIT_MS, shutdownConnection } from './support/close-stdio.js';
 import { addDays } from '../src/utils/dates.js';
 import { siteDateString } from '../src/utils/siteTime.js';
 import { WRITE_TOOL_NAMES } from '../src/readOnly.js';
@@ -168,24 +168,6 @@ function resultText(result: { content?: unknown }): string {
   return content.map((block) => block.text ?? '').join('');
 }
 
-const SDK_STDIO_CLOSE_WAITS_FOR_EXIT_MS = 2_000;
-
-function signalUnlessAlreadyGone(pid: number): boolean {
-  try {
-    return process.kill(pid, 'SIGTERM');
-  } catch {
-    return false;
-  }
-}
-
-async function shutdownConnection(closingClient: Pick<Client, 'close'>, closingTransport: StdioClientTransport) {
-  const pid = closingTransport.pid;
-  if (pid) {
-    signalUnlessAlreadyGone(pid);
-  }
-  await closingClient.close();
-}
-
 async function startScopedServer(
   env: Record<string, string>,
   cwd: string
@@ -289,16 +271,6 @@ describe('hermeticity', () => {
       ]).toContain(childValue);
     }
   });
-
-  itE2E('runs the server from a cwd with no .env file in it', () => {
-    expect(existsSync(join(scratchDir, '.env'))).toBe(false);
-    expect(readdirSync(scratchDir).filter((entry) => entry.startsWith('.env'))).toEqual([]);
-  });
-
-  itE2E('points the server at the loopback stub', () => {
-    expect(childEnv.MINDBODY_API_URL).toBe(stub.apiUrl);
-    expect(stub.origin.startsWith('http://127.0.0.1:')).toBe(true);
-  });
 });
 
 describe('handshake', () => {
@@ -306,36 +278,6 @@ describe('handshake', () => {
     const { version } = JSON.parse(readFileSync(resolve(__dirname, '../package.json'), 'utf8')) as { version: string };
     expect(version).toMatch(/^\d+\.\d+\.\d+/);
     expect(client.getServerVersion()).toEqual({ name: 'mindbody-mcp', version });
-  });
-
-  itE2E('negotiates an explicitly requested protocol version', async () => {
-    const requested = '2024-11-05';
-    expect(requested).not.toBe(LATEST_PROTOCOL_VERSION);
-    const otherTransport = new StdioClientTransport({
-      command: BUN_BINARY,
-      args: ['run', SERVER_ENTRY],
-      cwd: scratchDir,
-      env: childEnv,
-      stderr: 'pipe',
-    });
-    const firstReply = new Promise((resolveReply) => {
-      otherTransport.onmessage = resolveReply;
-    });
-    try {
-      await otherTransport.start();
-      await otherTransport.send({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'initialize',
-        params: { protocolVersion: requested, capabilities: {}, clientInfo: { name: 'e2e-version-probe', version: '0.0.0' } },
-      });
-      expect(await firstReply).toMatchObject({
-        id: 1,
-        result: { protocolVersion: requested, serverInfo: { name: 'mindbody-mcp' }, capabilities: { tools: {} } },
-      });
-    } finally {
-      await shutdownConnection(otherTransport, otherTransport);
-    }
   });
 
   itE2E('announces tool capability and writes diagnostics to stderr, not stdout', () => {

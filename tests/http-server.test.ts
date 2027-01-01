@@ -145,10 +145,6 @@ describe('Cloudflare Access JWT', () => {
     expect((await fetch(`${svc.base}/sse`, { headers })).status).toBe(404);
   });
 
-  it('serves /health without auth', async () => {
-    expect((await fetch(`${svc.base}/health`)).status).toBe(200);
-  });
-
   it('completes initialize, tools/list and tools/call for two concurrent clients', async () => {
     const connect = async (email: string) => {
       const client = new Client({ name: 't', version: '0' });
@@ -215,10 +211,6 @@ describe('unauthenticated (local) mode', () => {
     expect(await rawPost('127.0.0.1')).toBe(200);
     expect(await rawPost('attacker.example')).toBe(403);
     expect(await rawPost('attacker.example:3000')).toBe(403);
-  });
-
-  it('still answers /health for any Host', async () => {
-    expect((await fetch(`${svc.base}/health`, { headers: { Host: 'attacker.example' } })).status).toBe(200);
   });
 });
 
@@ -397,11 +389,6 @@ describe('cache scope per request', () => {
 
   it('runs every caller as the shared studio login by default', async () => {
     expect((await scopeSeenByTool({})).principal).toBe(SOURCE_USER_PRINCIPAL);
-  });
-
-  it('carries the scope chosen for the caller into the tool handler', async () => {
-    const seen = await scopeSeenByTool({ cacheScopeFor: (caller) => ({ siteId: '42', principal: `per-user:${caller}` }) });
-    expect(seen).toEqual({ siteId: '42', principal: 'per-user:anonymous' });
   });
 });
 

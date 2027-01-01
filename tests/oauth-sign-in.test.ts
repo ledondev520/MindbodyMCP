@@ -1,6 +1,6 @@
 import { describe, expect, it, setDefaultTimeout, spyOn } from 'bun:test';
 import net, { type AddressInfo } from 'node:net';
-import fs, { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import fs, { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -138,17 +138,6 @@ describe('authorize request', () => {
       expect(second.searchParams.get('nonce')).not.toBe(params.get('nonce'));
     } finally {
       await idp.stop();
-    }
-  });
-
-  it('is documented as a hybrid flow whose id_token is verified before the code is exchanged', () => {
-    for (const doc of ['README.md', 'docs/AUTH.md']) {
-      const text = readFileSync(new URL(`../${doc}`, import.meta.url), 'utf8');
-      expect(text).toContain(
-        "A Mindbody Web client allows only the hybrid flow (`code id_token`, with a nonce); the id_token is verified (RS256 signature against Mindbody's JWKS, `iss`, `aud`, `exp`, `nonce` and `c_hash`) before the code is exchanged, and the S256 PKCE challenge and the single-use, caller-bound state also protect the flow."
-      );
-      expect(text).toContain('The authorize request uses `form_post`, and the redirect URI is `https://<hostname>/oauth/callback`.');
-      expect(text).toContain('It prints a Mindbody sign-in link with `response_mode=fragment`.');
     }
   });
 

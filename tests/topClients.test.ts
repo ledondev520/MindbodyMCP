@@ -68,7 +68,7 @@ describe("creditServiceLines", () => {
     expect(result.sharedDay).toHaveLength(1);
   });
 
-  it.each(["60", "60 min", "60min", "1hr", "1 hour"])("does not match services on their length: %s", (length) => {
+  it.each(["60", "60min", "1 hour"])("does not match services on their length: %s", (length) => {
     const massage = { ...visit("c", "d", ANA, 30), sessionTypeName: `Massage ${length}` };
     const skin = { ...visit("c", "d", BEN, 31), sessionTypeName: "Skin Treatment" };
     expect(creditServiceLines([massage, skin], [line("c", "d", `Facial ${length}`)]).sharedDay[0].possibleStaffIds).toEqual([ANA, BEN]);

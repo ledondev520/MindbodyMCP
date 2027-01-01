@@ -29,7 +29,7 @@ A good unit test:
 - is deterministic: no wall-clock time, no live network, no unseeded
   randomness. Time and randomness arrive through a seam (an injected clock or
   generator) so a failure path can be frozen and replayed
-- runs in the suite that executes on every change: `bun test ./tests`
+- runs in the suite that executes on every change: `bun run test`
 
 A test that counts calls without asserting what was passed to them proves less
 than it appears to. If the behaviour is "back off with growing delays" or "do

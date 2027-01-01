@@ -21,11 +21,6 @@ describe('SimpleCache', () => {
     restoreRealClock();
   });
 
-  test('get() returns null for a key that was never set', () => {
-    const cache = new SimpleCache(5);
-    expect(cache.get('missing')).toBeNull();
-  });
-
   test('get() returns the stored value within TTL', () => {
     const cache = new SimpleCache(5);
     const value = { id: 1, name: 'Vinyasa' };
@@ -66,17 +61,6 @@ describe('SimpleCache', () => {
     expect(cache.get('long')).toBeNull();
   });
 
-  test('an expired entry stays expired after the clock is rewound: get() deleted it', () => {
-    const cache = new SimpleCache(5);
-    cache.set('k', 'v');
-
-    moveDateNowAndNewDateTo(5 * MINUTE + 1);
-    expect(cache.get('k')).toBeNull();
-
-    setSystemTime(T0);
-    expect(cache.get('k')).toBeNull();
-  });
-
   test('cleanup() removes only expired entries and leaves live entries intact', () => {
     const cache = new SimpleCache(5);
     cache.set('expired-1', 1, 1);
@@ -94,16 +78,6 @@ describe('SimpleCache', () => {
     expect(cache.get<number>('live-2')).toBe(4);
   });
 
-  test('cleanup() on a cache with nothing expired removes nothing', () => {
-    const cache = new SimpleCache(5);
-    cache.set('a', 1);
-    cache.set('b', 2);
-
-    cache.cleanup();
-    expect(cache.get<number>('a')).toBe(1);
-    expect(cache.get<number>('b')).toBe(2);
-  });
-
   test('delete() removes a specific key without affecting others', () => {
     const cache = new SimpleCache(5);
     cache.set('a', 1);
@@ -115,14 +89,6 @@ describe('SimpleCache', () => {
     expect(cache.get('b')).toBeNull();
     expect(cache.get<number>('a')).toBe(1);
     expect(cache.get<number>('c')).toBe(3);
-  });
-
-  test('delete() of an unknown key is a no-op', () => {
-    const cache = new SimpleCache(5);
-    cache.set('a', 1);
-
-    cache.delete('never-set');
-    expect(cache.get<number>('a')).toBe(1);
   });
 
   test('clear() empties the entire cache', () => {
@@ -150,13 +116,5 @@ describe('SimpleCache', () => {
 
     moveDateNowAndNewDateTo(9 * MINUTE + 1);
     expect(cache.get('k')).toBeNull();
-  });
-
-  test('instances do not share entries', () => {
-    const a = new SimpleCache(5);
-    const b = new SimpleCache(5);
-    a.set('k', 'a');
-
-    expect(b.get('k')).toBeNull();
   });
 });

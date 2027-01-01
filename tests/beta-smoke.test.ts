@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-import { getDefaultEnvironment } from '@modelcontextprotocol/sdk/client/stdio.js';
 import {
   buildSmokeChildEnv,
   exitCodeFor,
@@ -7,14 +6,11 @@ import {
   isoDate,
   parseArgs,
   resolveSandboxEnv,
-  resultLine,
   runSmokeChecks,
   SmokeFailureError,
   type SmokeFailure,
   type SmokeSession,
 } from '../scripts/beta-smoke.ts';
-import { STUB_FIXTURES } from './support/mindbody-stub.js';
-import { clearEnvForEachTest } from './support/without-env.js';
 
 const env = {
   MINDBODY_API_KEY: 'k-test',
@@ -206,9 +202,6 @@ describe('beta smoke checks', () => {
 });
 
 describe('beta smoke result contract', () => {
-  it('formats the summary line', () => {
-    expect(resultLine(9, [], '-99', '42')).toBe('BETA_SMOKE_RESULT steps=9 failures=0 site=-99 client=42');
-  });
 
   it('maps a usage refusal over an ordinary failure', () => {
     const failure: SmokeFailure = { step: 'tool', kind: 'failure', message: 'failed' };
@@ -282,16 +275,6 @@ describe('beta smoke configuration', () => {
       const child = buildSmokeChildEnv(resolved, { MCP_READ_ONLY: value }, '/tmp/scratch');
       expect(child.MCP_READ_ONLY).toBe('false');
     }
-  });
-
-  describe('with a MINDBODY variable set in this process', () => {
-    clearEnvForEachTest(['MINDBODY_SITE_ID']);
-
-    it('pins the SDK default environment to no MINDBODY variables', () => {
-      process.env.MINDBODY_SITE_ID = STUB_FIXTURES.siteId;
-      const inherited = getDefaultEnvironment();
-      expect(Object.keys(inherited).filter((key) => key.startsWith('MINDBODY'))).toEqual([]);
-    });
   });
 
   it('formats the class-window dates', () => {

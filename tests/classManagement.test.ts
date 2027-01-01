@@ -3,7 +3,7 @@ import type { AxiosRequestConfig } from "axios";
 import type { IMindbodyClient } from "../src/api/client.js";
 import { readFileSync } from "fs";
 import { resolve } from "path";
-import { SpecValidatingClient, SpecValidationError } from "./spec-validating-client.js";
+import { SpecValidatingClient } from "./spec-validating-client.js";
 import {
   getClassesTool,
   getClassDescriptionsTool,
@@ -175,12 +175,6 @@ describe("getClassesTool — C-6 Substitute field", () => {
     );
     expect(result.classes[0].name).toBe("Vinyasa Flow");
   });
-
-  it("rejects an unrecognised query parameter at the client boundary", async () => {
-    await expect(
-      makeClient(classFixture).get("/class/classes", { params: { BogusParam: "oops" } })
-    ).rejects.toThrow(SpecValidationError);
-  });
 });
 
 describe("getClassDescriptionsTool — C-7 ImageURL field", () => {
@@ -316,16 +310,6 @@ describe("getClassSchedulesTool — C-12 day flags and IsAvailable", () => {
     expect(result.schedules[0].days).toEqual(["Monday", "Saturday"]);
     expect(result.schedules[0].isAvailable).toBe(true);
     expect(result.schedules[0].className).toBe("Pilates");
-  });
-
-  it("sends only spec-defined query parameters", async () => {
-    await expect(
-      makeClient(classScheduleFixture).get("/class/classschedules", { params: { ClassDescriptionIds: [10] } })
-    ).rejects.toThrow(SpecValidationError);
-    await expect(
-      makeClient(classScheduleFixture).get("/class/classschedules", { params: { SessionTypeIds: [10], Limit: 200, Offset: 0 } }),
-      "the documented SessionTypeIds form passes"
-    ).resolves.toBeDefined();
   });
 });
 

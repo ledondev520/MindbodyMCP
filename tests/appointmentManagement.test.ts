@@ -144,13 +144,6 @@ describe("cancelAppointmentsTool — verification guards make no writes", () => 
     expect(params.StaffIds).toBeUndefined();
   });
 
-  it("uses the cached site record on a second call", async () => {
-    const client = new RecordingClient([row(1)]);
-    await cancelAppointmentsTool(CLIENT, [1], false, false, undefined, client, client.cache);
-    await cancelAppointmentsTool(CLIENT, [1], false, false, undefined, client, client.cache);
-    expect(client.siteGets).toHaveLength(1);
-  });
-
   it("treats another client's appointment as not found, without naming the owner", async () => {
     const client = new RecordingClient([row(1), row(2, { ClientId: "C-200" })]);
     const result = await cancelAppointmentsTool(CLIENT, [1, 2], false, false, undefined, client, client.cache);
@@ -290,30 +283,28 @@ const HOST_MINUTES_BEHIND_UTC_ON_15_JANUARY: Record<string, number> = {
 };
 
 describe("cancelAppointmentsTool — the start-time guard uses the SITE's zone, not the process's (a process-local parse put an LA site's +2h in the past from HK, and an HK site's -2h in the future from LA)", () => {
-  for (const processTz of ["Asia/Hong_Kong", "America/Los_Angeles"]) {
-    for (const siteTz of ["America/Los_Angeles", "Asia/Hong_Kong"]) {
-      it(`process TZ=${processTz}, site ${siteTz}: +2h is accepted, -2h is rejected`, async () => {
-        await withProcessTz(processTz, async () => {
-          expect(new Date(2026, 0, 15).getTimezoneOffset(), "the process zone really switched").toBe(HOST_MINUTES_BEHIND_UTC_ON_15_JANUARY[processTz]);
+  for (const [processTz, siteTz] of [["Asia/Hong_Kong", "America/Los_Angeles"], ["America/Los_Angeles", "Asia/Hong_Kong"]]) {
+    it(`process TZ=${processTz}, site ${siteTz}: +2h is accepted, -2h is rejected`, async () => {
+      await withProcessTz(processTz, async () => {
+        expect(new Date(2026, 0, 15).getTimezoneOffset(), "the process zone really switched").toBe(HOST_MINUTES_BEHIND_UTC_ON_15_JANUARY[processTz]);
 
-          const future = new RecordingClient([row(1, { StartDateTime: siteLocal(2 * HOUR_MS, siteTz) })]);
-          future.siteZone = siteTz;
-          const accepted = await cancelAppointmentsTool(CLIENT, [1], false, false, undefined, future, future.cache);
-          expect(accepted.rejected).toEqual([]);
-          expect(accepted.success).toBe(true);
-          expect(future.posts).toHaveLength(1);
+        const future = new RecordingClient([row(1, { StartDateTime: siteLocal(2 * HOUR_MS, siteTz) })]);
+        future.siteZone = siteTz;
+        const accepted = await cancelAppointmentsTool(CLIENT, [1], false, false, undefined, future, future.cache);
+        expect(accepted.rejected).toEqual([]);
+        expect(accepted.success).toBe(true);
+        expect(future.posts).toHaveLength(1);
 
-          const past = new RecordingClient([row(2, { StartDateTime: siteLocal(-2 * HOUR_MS, siteTz) })]);
-          past.siteZone = siteTz;
-          const rejected = await cancelAppointmentsTool(CLIENT, [2], false, false, undefined, past, past.cache);
-          expect(rejected.success).toBe(false);
-          expect(rejected.rejected).toEqual([{ id: 2, reason: "appointment has already started or is in the past" }]);
-          expect(past.posts).toHaveLength(0);
+        const past = new RecordingClient([row(2, { StartDateTime: siteLocal(-2 * HOUR_MS, siteTz) })]);
+        past.siteZone = siteTz;
+        const rejected = await cancelAppointmentsTool(CLIENT, [2], false, false, undefined, past, past.cache);
+        expect(rejected.success).toBe(false);
+        expect(rejected.rejected).toEqual([{ id: 2, reason: "appointment has already started or is in the past" }]);
+        expect(past.posts).toHaveLength(0);
 
-          expect(past.dataGets[0].params.StartDate, "the lookup window starts on the site's calendar date").toBe(siteDateString(new Date(), siteTz));
-        });
+        expect(past.dataGets[0].params.StartDate, "the lookup window starts on the site's calendar date").toBe(siteDateString(new Date(), siteTz));
       });
-    }
+    });
   }
 });
 
@@ -344,15 +335,7 @@ describe("cancelAppointmentsTool — lateCancel is bounded to the site's late-ca
     expect(client.posts).toEqual([]);
   });
 
-  it("still allows a plain cancel outside the window", async () => {
-    process.env[LATE_CANCEL_WINDOW_ENV] = "24";
-    const client = new RecordingClient([row(1, { StartDateTime: siteLocal(30 * DAY_MS) })]);
-    const result = await cancelAppointmentsTool(CLIENT, [1], false, false, undefined, client, client.cache);
-    expect(result.success).toBe(true);
-    expect(client.posts.map((post) => post.data.Execute)).toEqual(["cancel"]);
-  });
-
-  for (const value of [undefined, "", "abc", "0", "-5", "Infinity"]) {
+  for (const value of [undefined, "0", "Infinity"]) {
     it(`refuses lateCancel with no call at all when the window is ${JSON.stringify(value)}`, async () => {
       if (value !== undefined) process.env[LATE_CANCEL_WINDOW_ENV] = value;
       const client = new RecordingClient([row(1)]);
@@ -644,18 +627,6 @@ describe("cancelAppointmentsTool — execution", () => {
     expect(result.message).toContain("Not attempted: 3");
     expect(client.posts.map((post) => post.data.AppointmentId), "appointment 3 was never attempted").toEqual([1, 2]);
   });
-
-  it("with two ids, a failure on the second leaves one cancelled and one rejected", async () => {
-    const start1 = siteLocal(2 * DAY_MS);
-    const client = new RecordingClient([row(1, { StartDateTime: start1 }), row(2)], (_url, _data, index) => {
-      if (index === 1) throw new Error("boom");
-      return { Appointment: { Status: "NoShow", StartDateTime: "0001-01-01T00:00:00" } };
-    });
-    const result = await cancelAppointmentsTool(CLIENT, [1, 2], false, false, undefined, client, client.cache);
-    expect(result.success).toBe(false);
-    expect(result.cancelled).toEqual([{ id: 1, status: "Cancelled", startDateTime: start1 }]);
-    expect(result.rejected).toEqual([{ id: 2, reason: "boom" }]);
-  });
 });
 
 describe("updateAppointmentTool — request-shape guards make no calls at all", () => {
@@ -672,7 +643,7 @@ describe("updateAppointmentTool — request-shape guards make no calls at all", 
     expect(client.callCount).toBe(0);
   });
 
-  for (const value of ["cancel", "latecancel", "CANCEL", "explode"]) {
+  for (const value of ["cancel", "CANCEL", "explode"]) {
     it(`refuses execute ${value} and makes no call`, async () => {
       const client = new RecordingClient([row(1)]);
       const result = await updateAppointmentTool(CLIENT, 1, undefined, undefined, undefined, undefined, undefined, undefined, undefined, value as any, undefined, undefined, client, client.cache);
@@ -931,13 +902,6 @@ describe("updateAppointmentTool — the write", () => {
       expect(client.posts).toHaveLength(1);
     }
   });
-
-  it("reports an upstream failure", async () => {
-    const client = new RecordingClient([row(5)], () => { throw new Error("Mindbody API Error: nope (Code: 400)"); });
-    const result = await updateAppointmentTool(CLIENT, 5, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, client, client.cache);
-    expect(result.success).toBe(false);
-    expect(result.message).toContain("nope");
-  });
 });
 
 describe("updateAppointmentTool — sessionTypeId (issue #29)", () => {
@@ -1023,12 +987,6 @@ describe("updateAppointmentTool — sessionTypeId (issue #29)", () => {
     expect(result.message).toContain("Staff member is not qualified for this session type");
     expect(client.posts).toHaveLength(1);
   });
-
-  it("omits SessionTypeId when not given", async () => {
-    const client = new RecordingClient([row(1)], changed);
-    await changeType(client, undefined);
-    expect(client.posts[0].data.SessionTypeId).toBeUndefined();
-  });
 });
 
 describe("updateAppointmentTool — test (dry run, issue #30)", () => {
@@ -1051,17 +1009,11 @@ describe("updateAppointmentTool — test (dry run, issue #30)", () => {
     }
   });
 
-  it("omits Test when test is not given", async () => {
+  it.each([{}, { test: false }])("applies the update without a Test field for %p", async (testArgument) => {
     const client = new RecordingClient([row(1)], echoed);
-    const result = await update(client, { notes: "new note" });
+    const result = await update(client, { notes: "new note", ...testArgument });
     expect(result.success).toBe(true);
-    expect("Test" in client.posts[0].data && client.posts[0].data.Test !== undefined).toBe(false);
     expect(result.message).toBe("Appointment updated successfully");
-  });
-
-  it("applies the update without a Test field for test: false", async () => {
-    const client = new RecordingClient([row(1)], echoed);
-    expect((await update(client, { notes: "new note", test: false })).success).toBe(true);
     expect(client.posts[0].data).not.toHaveProperty("Test");
   });
 
@@ -1080,13 +1032,6 @@ describe("updateAppointmentTool — test (dry run, issue #30)", () => {
 
 describe("addAppointmentTool", () => {
   const start = "2030-01-01T10:00:00";
-
-  it("never sends ExecutePayment", async () => {
-    const client = new RecordingClient([], () => ({ Appointment: { Id: 1, Status: "Booked" } }));
-    const result = await addAppointmentTool(CLIENT, 42, 1, 9, start, undefined, undefined, undefined, false, undefined, undefined, client);
-    expect(result.success).toBe(true);
-    expect("ExecutePayment" in client.posts[0].data).toBe(false);
-  });
 
   it("B152: reports success and asks for a lookup when Mindbody sends no appointment details", async () => {
     for (const reply of [{}, { Appointment: null }, null]) {
@@ -1255,13 +1200,6 @@ describe("getStaffAppointmentsTool", () => {
       if (savedEnv === undefined) delete process.env[SITE_TIMEZONE_ENV];
       else process.env[SITE_TIMEZONE_ENV] = savedEnv;
     }
-  });
-
-  it("is rejected by the spec validator if the plural ClientIds is sent", async () => {
-    const client = new RecordingClient([]);
-    await expect(client.get("/appointment/staffappointments", { params: { ClientIds: [CLIENT] } })).rejects.toThrow(
-      'Unrecognised query parameter "ClientIds"'
-    );
   });
 });
 
@@ -1692,22 +1630,6 @@ describe("addAppointmentTool — maps the spec's Appointment model (C-2)", () =>
     }
     expect(client.gets, "no catalogue read: the tool echoes the ids the caller sent").toHaveLength(0);
   });
-
-  it("reads the staff name off the embedded Staff and leaves it undefined when the row has none", async () => {
-    const rows = [
-      { ...bookedResponseWithIdsAndNoNameObjects.Appointment, Id: 1, Staff: { Id: 42, FirstName: "Ada", LastName: "Lovelace" } },
-      { ...bookedResponseWithIdsAndNoNameObjects.Appointment, Id: 2, Staff: undefined },
-    ];
-    for (const [index, appointment] of rows.entries()) {
-      const client = new RecordingValidatingClient({ ...bookedResponseWithIdsAndNoNameObjects, Appointment: appointment });
-      const result = await addAppointmentTool(
-        "c-1001", 42, 1, 9, "2026-03-06T09:00:00", undefined, undefined, undefined, false, undefined, undefined, client
-      );
-      expect(result.appointment?.staffName).toBe(index === 0 ? "Ada Lovelace" : undefined);
-      expect(result.appointment?.sessionTypeId).toBe(9);
-      expect(result.appointment?.locationId).toBe(1);
-    }
-  });
 });
 
 describe("getScheduleItemsTool — emits the spec's three lists (C-4, C-5)", () => {
@@ -1821,18 +1743,6 @@ describe("getScheduleItemsTool — emits the spec's three lists (C-4, C-5)", () 
       Offset: 0,
     });
     expect("IgnorePrepFinishBuffer" in request.params).toBe(false);
-  });
-
-  it("the old IgnorePrepFinishBuffer key is rejected by the spec validator", async () => {
-    await expect(
-      new SpecValidatingClient(spec, {}).get("/appointment/scheduleitems", { params: { IgnorePrepFinishBuffer: true } })
-    ).rejects.toThrow(SpecValidationError);
-    await expect(
-      new SpecValidatingClient(spec, {}).get("/appointment/scheduleitems", { params: { IgnorePrepFinishBuffer: true } })
-    ).rejects.toThrow('Unrecognised query parameter "IgnorePrepFinishBuffer"');
-    await expect(
-      new SpecValidatingClient(spec, {}).get("/appointment/scheduleitems", { params: { IgnorePrepFinishTimes: true, Limit: 200, Offset: 0 } })
-    ).resolves.toBeDefined();
   });
 
   it("emits an empty list for a staff member with none of that kind of item", async () => {

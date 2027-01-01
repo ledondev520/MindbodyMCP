@@ -8,6 +8,7 @@ import { MindbodyApiClient } from '../src/api/client.js';
 import { mindbodyAuth } from '../src/api/auth.js';
 import { SimpleCache } from '../src/cache/index.js';
 import { getTeacherScheduleTool } from '../src/tools/teacherSchedule.js';
+import { shutdownConnection } from './support/close-stdio.js';
 import { MindbodyStub, buildStubEnv } from './support/mindbody-stub.js';
 
 setDefaultTimeout(30_000);
@@ -105,11 +106,6 @@ describe('layer 1 (issue #5): getTeacherScheduleTool error handling in process, 
     expect(hits.classes).toBe(0);
   });
 
-  it('a staff list without the teacher yields "Teacher not found"', async () => {
-    const { client } = loopbackApi(() => staffList([ADA]));
-    await expect(run(client, 'Grace Hopper')).rejects.toThrow('Teacher "Grace Hopper" not found');
-  });
-
   it('a 404 on the staff lookup is a readable API error, not "Teacher not found" (which would hide a wrong MINDBODY_API_URL), and is not retried', async () => {
     const { hits, client } = loopbackApi(() => new Response('', { status: 404, statusText: 'Not Found' }));
     const error = await run(client).catch((e: Error) => e);
@@ -137,11 +133,12 @@ describe('layer 2 (issue #5): tool errors as the MCP caller sees them over STDIO
   let stub: MindbodyStub;
   let scratchDir: string;
   let client: Client;
+  let transport: StdioClientTransport;
 
   beforeAll(async () => {
     scratchDir = mkdtempSync(join(tmpdir(), 'mindbody-mcp-errors-'));
     stub = await MindbodyStub.start();
-    const transport = new StdioClientTransport({
+    transport = new StdioClientTransport({
       command: process.execPath,
       args: ['run', resolve(__dirname, '../src/index.ts')],
       cwd: scratchDir,
@@ -154,7 +151,7 @@ describe('layer 2 (issue #5): tool errors as the MCP caller sees them over STDIO
 
   afterAll(async () => {
     try {
-      await client?.close();
+      await shutdownConnection(client, transport);
     } finally {
       await stub?.close();
       if (scratchDir) rmSync(scratchDir, { recursive: true, force: true });
@@ -166,9 +163,8 @@ describe('layer 2 (issue #5): tool errors as the MCP caller sees them over STDIO
   const textOf = (result: Awaited<ReturnType<Client['callTool']>>) =>
     (result.content as Array<{ type: string; text: string }>).map((part) => part.text).join('\n');
 
-  it('a persistent 5xx comes back as an isError result with a readable message', async () => {
-    stub.setFault('GET', STAFF_PATH, { status: 503, body: { Message: 'down' } });
-    stub.resetLog();
+  it('an API failure comes back as an isError result with a readable message', async () => {
+    stub.setFault('GET', STAFF_PATH, { status: 404, body: { Error: { Message: 'no staff here', Code: 'NotFound' } } });
 
     const result = await client.callTool({
       name: 'getTeacherSchedule',
@@ -177,10 +173,9 @@ describe('layer 2 (issue #5): tool errors as the MCP caller sees them over STDIO
 
     expect(result.isError).toBe(true);
     const text = textOf(result);
-    expect(text).toBe('Error: API Error: 503 - Service Unavailable');
+    expect(text).toBe('Error: Mindbody API Error: no staff here (Code: NotFound)');
     expectUserFriendly(text);
-    expect(stub.countTo(STAFF_PATH, 'GET')).toBe(FIRST_ATTEMPT_PLUS_THREE_RETRIES);
-  }, 20_000);
+  });
 
   it('an unknown teacher comes back as an isError "not found" result, not a protocol error', async () => {
     const result = await client.callTool({

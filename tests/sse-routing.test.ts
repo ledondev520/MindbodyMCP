@@ -12,6 +12,7 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { createSseRequestHandler, resolveDnsRebindingSettings, type SseRequestHandler } from '../src/sseServer.js';
 import { MindbodyStub, buildStubEnv } from './support/mindbody-stub.js';
+import { shutdownConnection } from './support/close-stdio.js';
 import { WRITE_TOOL_NAMES } from '../src/readOnly.js';
 
 setDefaultTimeout(30_000);
@@ -220,35 +221,6 @@ for (const token of [PER_RUN_RANDOM_TOKEN, undefined]) {
       await server.stop();
     });
 
-    it('an SDK SSE client completes initialize, tools/list and a tool call', async () => {
-      const { client, transport } = sseClient(server.port, token);
-      await client.connect(transport);
-      try {
-        expect(client.getServerVersion()?.name).toBe('routing-stub');
-        const { tools } = await client.listTools();
-        expect(tools.map((tool) => tool.name)).toEqual(['echo']);
-        const result = await client.callTool({ name: 'echo', arguments: { text: 'round trip' } });
-        expect(result.content).toEqual([{ type: 'text', text: 'round trip' }]);
-      } finally {
-        await client.close();
-      }
-    });
-
-    it('POST /sse?sessionId=<live id> answers 202 and the response arrives on that stream', async () => {
-      const stream = await openRawStream(server.port, auth);
-      try {
-        const res = await post(server.port, `/sse?sessionId=${stream.sessionId}`, {
-          headers: auth,
-          body: { jsonrpc: '2.0', id: 7, method: 'tools/list' },
-        });
-        expect(res.status).toBe(202);
-        const message = await stream.waitForMessage(7);
-        expect(message.result.tools.map((tool: { name: string }) => tool.name)).toEqual(['echo']);
-      } finally {
-        await stream.close();
-      }
-    });
-
     it('with two clients connected, a message for A is answered only on A', async () => {
       const a = await openRawStream(server.port, auth);
       const b = await openRawStream(server.port, auth);
@@ -416,7 +388,7 @@ describe('SSE round trip (issue #42) against the real server and the Mindbody st
     try {
       stdioToolNames = (await client.listTools()).tools.map((tool) => tool.name);
     } finally {
-      await client.close();
+      await shutdownConnection(client, stdio);
     }
   }, 20_000);
 

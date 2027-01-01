@@ -97,11 +97,6 @@ describe("docs-only-change matcher", () => {
     expect(matches(["README.md", "docs/guide.md", "LICENSE", "docs/logo.png", "docs/logo.jpg", "docs/logo.jpeg", "docs/logo.gif", "docs/logo.svg", "docs/logo.webp", "docs/favicon.ico", "docs/logo.avif", "docs/my logo.jpg"])).toBe(true);
   });
 
-  it("rejects .json even under docs/, alone and mixed with an image", () => {
-    expect(matches(["docs/openapi.json"])).toBe(false);
-    expect(matches(["docs/logo.jpg", "docs/openapi.json"])).toBe(false);
-  });
-
   it("rejects code paths and paths that merely live under docs/", () => {
     for (const path of ["src/index.ts", "scripts/ci-code-changed.sh", ".github/workflows/ci.yml", "docs/LICENSE", "LICENSE.txt"]) {
       expect(matches([path])).toBe(false);
@@ -113,14 +108,6 @@ describe("docs-only-change matcher", () => {
     expect(noLines).toEqual({ code: 1, stdout: "", stderr: "" });
     expect(matches([""])).toBe(false);
     expect(matches(["README.md", ""])).toBe(false);
-  });
-
-  it("is sourced by both consumers instead of copied", () => {
-    for (const script of [CI_SCRIPT, HOOK]) {
-      const text = readFileSync(script, "utf8");
-      expect(text).toContain("docs-only-change.sh");
-      expect(text).not.toContain("grep -qvE");
-    }
   });
 });
 

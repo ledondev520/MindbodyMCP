@@ -19,6 +19,7 @@ import { runLocalSignIn, runLocalSignOut } from '../src/api/localSignIn.js';
 import { SIGN_IN_STATE_TTL_MS } from '../src/api/oauthSignIn.js';
 import { LOCAL_OAUTH_ENV, REMOTE_OAUTH_ENV } from './support/auth-setup.js';
 import { buildStubEnv, MindbodyStub } from './support/mindbody-stub.js';
+import { shutdownConnection } from './support/close-stdio.js';
 import { removeOnceReleased } from './support/remove-once-released.js';
 import {
   CLIENT_ID,
@@ -386,7 +387,7 @@ describe('a local + oauth server', () => {
     try {
       await exercise(client);
     } finally {
-      await client.close();
+      await shutdownConnection(client, transport);
     }
   }, 60_000);
 

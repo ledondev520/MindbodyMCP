@@ -33,14 +33,13 @@ describe("appointment status table (#101)", () => {
   });
 
   for (const [status, allowed] of Object.entries(ISSUE_101_TARGET_TABLE)) {
-    for (const action of APPOINTMENT_ACTIONS) {
-      const allow = allowed.includes(action);
-      it(`${status} × ${action}: ${allow ? "allowed" : "refused"}`, () => {
+    it(`${status} allows exactly: ${allowed.join(", ") || "nothing"}`, () => {
+      for (const action of APPOINTMENT_ACTIONS) {
         const refusal = appointmentRefusal(status, action);
-        if (allow) expect(refusal).toBeNull();
-        else expect(refusal).toContain(status);
-      });
-    }
+        if (allowed.includes(action)) expect(refusal, action).toBeNull();
+        else expect(refusal, action).toContain(status);
+      }
+    });
   }
 
   it("refuses a missing or non-string status for every action", () => {

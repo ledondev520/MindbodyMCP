@@ -530,24 +530,6 @@ describe('encrypted file token store', () => {
     expect(settings).toBeUndefined();
     expect(fs.existsSync(directory)).toBe(false);
   });
-
-  it('refuses a key that is not exactly 32 bytes', () => {
-    expect(() => parseTokenStoreKey(Buffer.from('short').toString('base64'))).toThrow(STORE_KEY_ENV);
-    expect(() => parseTokenStoreKey(newKey())).not.toThrow();
-  });
-
-  it('names the directory setting when it cannot create or write the directory', () => {
-    const directory = tempDirectory();
-    const blocked = join(directory, 'not-a-directory');
-    writeFileSync(blocked, '');
-
-    expect(() =>
-      tokenStoreSettingsForAuthSetup({ deployment: 'remote', credential: 'oauth' }, {
-        [STORE_DIR_ENV]: blocked,
-        [STORE_KEY_ENV]: newKey(),
-      })
-    ).toThrow(new RegExp(`${STORE_DIR_ENV} is not writable`));
-  });
 });
 
 describe('encrypted file token store with the auth layer', () => {

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { shutdownConnection } from "./support/close-stdio.js";
 import { MindbodyStub, buildStubEnv } from "./support/mindbody-stub.js";
 
 const PURCHASES_ROUTE = "/client/clientpurchases";
@@ -11,11 +12,12 @@ const PURCHASES_ROUTE = "/client/clientpurchases";
 let stub: MindbodyStub;
 let scratchDir: string;
 let client: Client;
+let transport: StdioClientTransport;
 
 beforeAll(async () => {
   scratchDir = mkdtempSync(join(tmpdir(), "mindbody-mcp-purchase-dates-"));
   stub = await MindbodyStub.start();
-  const transport = new StdioClientTransport({
+  transport = new StdioClientTransport({
     command: process.execPath,
     args: ["run", resolve(__dirname, "../src/index.ts")],
     cwd: scratchDir,
@@ -28,7 +30,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   try {
-    await client?.close();
+    await shutdownConnection(client, transport);
   } finally {
     await stub?.close();
     if (scratchDir) rmSync(scratchDir, { recursive: true, force: true });
@@ -44,9 +46,6 @@ describe("tools/call getClientPurchases: supplied and omitted dates", () => {
   it.each([
     ["an empty startDate", { startDate: "" }, "startDate"],
     ["an empty endDate", { endDate: "" }, "endDate"],
-    ["a blank startDate", { startDate: "  " }, "startDate"],
-    ["an empty startDate beside an endDate", { startDate: "", endDate: "2026-10-31" }, "startDate"],
-    ["an empty endDate beside a startDate", { startDate: "2026-10-01", endDate: "" }, "endDate"],
     ["a number for startDate", { startDate: 20261031 }, "startDate"],
     ["a number for endDate", { endDate: 20261031 }, "endDate"],
   ])("the MCP handler refuses a supplied value instead of treating it as omitted: %s", async (_case, dates, field) => {

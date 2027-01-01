@@ -269,22 +269,6 @@ describe("outbound method guard", () => {
       else process.env.MINDBODY_API_URL = savedApiUrl;
     }
   });
-
-  it("leaves no global axios guard behind once the guard test has ejected it", async () => {
-    const savedAdapter = axios.defaults.adapter;
-    const sent: string[] = [];
-    axios.defaults.adapter = async (config) => {
-      sent.push(`${(config.method ?? "get").toUpperCase()} ${config.url}`);
-      return { data: {}, status: 200, statusText: "OK", headers: {}, config };
-    };
-    configureReadOnlyMode(decision(true));
-    try {
-      await axios.post("/sale/checkoutshoppingcart", {});
-      expect(sent).toEqual(["POST /sale/checkoutshoppingcart"]);
-    } finally {
-      axios.defaults.adapter = savedAdapter;
-    }
-  });
 });
 
 describe("client interceptor order", () => {

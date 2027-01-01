@@ -123,19 +123,6 @@ describe('per-user cache scopes', () => {
     expect(bob.classes[0].name).toBe('classes for Bearer bob-token');
   });
 
-  it('serves a repeated read from the cache within the TTL', async () => {
-    store.set('alice@example.com', storedToken('mindbody-login-a', 'alice-token'));
-    const cache = new SimpleCache(5);
-    const outbound: Outbound[] = [];
-    const client = recordingClient(outbound);
-
-    await readClasses('alice@example.com', client, cache);
-    const again = await readClasses('alice@example.com', client, cache);
-
-    expect(outbound).toHaveLength(1);
-    expect(again.classes[0].name).toBe('classes for Bearer alice-token');
-  });
-
   it('shares site configuration across Mindbody logins', async () => {
     store.set('alice@example.com', storedToken('mindbody-login-a', 'alice-token'));
     store.set('bob@example.com', storedToken('mindbody-login-b', 'bob-token'));

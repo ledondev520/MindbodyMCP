@@ -10,6 +10,7 @@ import { COMPLETE_SIGN_IN_TOOL, LOCAL_CALLER, SIGN_OUT_TOOL, START_SIGN_IN_TOOL 
 import { EncryptedFileTokenStore, resolveLocalTokenStoreSettings } from '../src/api/fileTokenStore.js';
 import { WRITE_TOOL_NAMES } from '../src/readOnly.js';
 import { SIGN_IN_PROMPT } from '../src/tools/localSignIn.js';
+import { shutdownConnection } from './support/close-stdio.js';
 import { MindbodyStub, STUB_FIXTURES } from './support/mindbody-stub.js';
 
 setDefaultTimeout(30_000);
@@ -66,11 +67,12 @@ describe('the Claude Desktop extension bundle under Node', () => {
   async function withClient(script: string, extraEnv: Record<string, string>, work: (client: Client) => Promise<void>): Promise<void> {
     expect(NODE_BINARY, 'node must be on PATH').toBeTruthy();
     const client = new Client({ name: 'extension-test', version: '0.0.0' });
-    await client.connect(new StdioClientTransport({ command: NODE_BINARY!, args: [script], cwd: home, env: env(extraEnv), stderr: 'pipe' }));
+    const transport = new StdioClientTransport({ command: NODE_BINARY!, args: [script], cwd: home, env: env(extraEnv), stderr: 'pipe' });
+    await client.connect(transport);
     try {
       await work(client);
     } finally {
-      await client.close();
+      await shutdownConnection(client, transport);
     }
   }
 
